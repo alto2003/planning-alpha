@@ -458,7 +458,7 @@ function syncForm() {
 function status(msg) { $("#terms-status").textContent = msg; }
 
 /* ------------------------------------------------------------------ sites */
-const STATUS_WORDS = { pending: "Waiting", granted: "Granted", refused: "Refused", split: "Part granted", withdrawn: "Withdrawn", invalid: "Invalid" };
+const STATUS_WORDS = { pending: "Waiting", granted: "Granted", refused: "Refused", split: "Part granted", withdrawn: "Withdrawn", invalid: "Invalid", unrecorded: "No decision on record" };
 
 async function loadSites(append = false) {
   const seq = ++S.seq.sites;

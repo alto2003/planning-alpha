@@ -13,7 +13,7 @@ const STEP_KM = 0.8;      // sample spacing along a slice
 const SIGMA_KM = 2.6;     // smoothing of each scheme's ridge
 const TILT = 0.6;         // vertical squash for the oblique view
 const AREA_KM = 4.5;      // hover / click radius
-const STATUS_WORDS = { pending: "Waiting", granted: "Granted", refused: "Refused", split: "Part granted", withdrawn: "Withdrawn", invalid: "Invalid" };
+const STATUS_WORDS = { pending: "Waiting", granted: "Granted", refused: "Refused", split: "Part granted", withdrawn: "Withdrawn", invalid: "Invalid", unrecorded: "No decision on record" };
 
 const canvas = document.createElement("canvas");
 const ctx = canvas.getContext("2d");

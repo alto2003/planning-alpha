@@ -292,6 +292,8 @@ select:focus, .field input:focus { outline: 0; border-color: var(--gorse); box-s
 .status.granted::before, .status.split::before { background: var(--moss); }
 .status.refused::before { background: var(--heather); }
 .status.pending::before { background: var(--gorse); }
+.status.unrecorded { color: var(--muted); }
+.status.unrecorded::before { background: var(--faint); }
 .more { margin: 0 14px 14px; }
 
 /* ------------------------------------------------------------------ analysis */

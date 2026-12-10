@@ -141,7 +141,7 @@ def meta() -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- atlas
-STATUS_CODES = ["pending", "granted", "refused", "split", "withdrawn", "invalid"]
+STATUS_CODES = ["pending", "granted", "refused", "split", "withdrawn", "invalid", "unrecorded"]
 _map_cache: dict[str, dict[str, Any]] = {}
 
 
@@ -238,7 +238,9 @@ def _site_summary(r: pd.Series) -> dict[str, Any]:
 def sites(
     q: str = Query(default="", max_length=100),
     council: str = Query(default="", max_length=100),
-    status: str = Query(default="all", pattern="^(all|pending|granted|refused|split|withdrawn)$"),
+    status: str = Query(
+        default="all", pattern="^(all|pending|granted|refused|split|withdrawn|unrecorded)$"
+    ),
     min_units: int = Query(default=10, ge=0, le=10_000),
     sort: str = Query(default="recent", pattern="^(recent|odds_high|odds_low|size)$"),
     limit: int = Query(default=50, ge=1, le=200),

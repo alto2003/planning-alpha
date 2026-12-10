@@ -34,6 +34,10 @@ DAYS_PER_MONTH = 30.4375
 LOCAL_RADIUS_M = 1_000.0
 SITE_RADIUS_M = 25.0
 LOOKBACK = pd.Timedelta(3 * 365, unit="D")
+# No decision on record three years after lodging: almost always a gap in the council's
+# records, not a scheme still in the system. Such rows are "unrecorded": they are not counted
+# as waiting, and the timing model leaves them out instead of treating them as decades-long waits.
+STALE_AFTER = pd.Timedelta(3 * 365, unit="D")
 PRIOR_WEIGHT = 10.0  # shrinks thin local rates toward the council rate
 
 FINAL = {Outcome.GRANTED.value, Outcome.REFUSED.value, Outcome.SPLIT.value}
@@ -327,7 +331,8 @@ def _timing(rows: pd.DataFrame, snapshot: pd.Timestamp) -> pd.DataFrame:
     pending = rows["final_outcome"] == "pending"
     withdrawn = (rows["final_outcome"] == "withdrawn") & rows["withdrawn_date"].notna()
     # Decided: clock stops at the final decision. Pending: censored at the snapshot.
-    # Withdrawn: censored when withdrawn. Invalid, or withdrawn with no date: left out (NaN).
+    # Withdrawn: censored when withdrawn. Invalid, unrecorded, or withdrawn with no date:
+    # left out (NaN).
     end = pd.Series(pd.NaT, index=rows.index, dtype="datetime64[ms, UTC]")
     end = end.mask(decided, rows["final_decision_date"])
     end = end.mask(withdrawn, rows["withdrawn_date"])
@@ -356,6 +361,8 @@ def build_features(
     rows = rows[~rows["description"].fillna("").str.contains("student", case=False)]
     rows = rows[rows["received"].notna()]
     rows = _final_outcome(rows.reset_index(drop=True))
+    stale = (rows["final_outcome"] == "pending") & (rows["received"] < snapshot - STALE_AFTER)
+    rows.loc[stale, "final_outcome"] = "unrecorded"
     rows = _text_flags(rows)
     rows["post_reform"] = (rows["received"] >= REFORM_DATE).astype(int)
     rows["source_shd"] = (rows["source"] == "shd").astype(int)
@@ -391,6 +398,8 @@ def data_card(rows: pd.DataFrame, snapshot: pd.Timestamp, label: str) -> dict[st
         if len(rows)
         else None,
         "post_reform_rows": int(rows["post_reform"].sum()),
+        "waiting_rows": int((rows["final_outcome"] == "pending").sum()),
+        "unrecorded_rows": int((rows["final_outcome"] == "unrecorded").sum()),
     }
 
 

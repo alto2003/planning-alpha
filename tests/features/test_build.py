@@ -230,3 +230,15 @@ def test_description_facts() -> None:
     assert out["log_density"].iloc[0] == pytest.approx(np.log1p(80))
     assert np.isnan(out["log_density"].iloc[1])
     assert np.isnan(out["log_density"].iloc[2])
+
+
+def test_old_schemes_with_no_decision_are_unrecorded_not_waiting() -> None:
+    snapshot = pd.Timestamp("2026-12-10", tz="UTC")
+    planning = make_planning(400)
+    fb = build_features(planning, None, snapshot, label="synthetic")
+    rows = fb.table
+    old = rows["received"] < snapshot - pd.Timedelta(3 * 365, unit="D")
+    assert not ((rows["final_outcome"] == "pending") & old).any()
+    unrec = rows["final_outcome"] == "unrecorded"
+    assert rows.loc[unrec, "duration_months"].isna().all()
+    assert fb.card["waiting_rows"] == int((rows["final_outcome"] == "pending").sum())
