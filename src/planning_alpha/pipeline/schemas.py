@@ -114,7 +114,7 @@ PLANNING_RAW = pa.DataFrameSchema(
                 (
                     df["DecisionDate"].isna()
                     | df["ReceivedDate"].isna()
-                    | (df["DecisionDate"] >= df["ReceivedDate"] - pd.Timedelta(days=1))
+                    | (df["DecisionDate"] >= df["ReceivedDate"] - pd.Timedelta(1, unit="D"))
                 ).mean()
                 >= 0.99
             ),

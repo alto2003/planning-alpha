@@ -83,7 +83,7 @@ class TimingModel:
 
 def km_table(df: pd.DataFrame, by: str) -> list[dict[str, Any]]:
     rows = []
-    for key, g in _usable(df).groupby(by):
+    for key, g in _usable(df).groupby(by, observed=True):
         if len(g) < 20:
             continue
         km = KaplanMeierFitter().fit(g["duration_months"], g["event"])

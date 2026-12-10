@@ -25,7 +25,7 @@ REFORM_DATE = pd.Timestamp("2025-06-18", tz="UTC")  # An Coimisiún Pleanála es
 DAYS_PER_MONTH = 30.4375
 LOCAL_RADIUS_M = 1_000.0
 SITE_RADIUS_M = 25.0
-LOOKBACK = pd.Timedelta(days=3 * 365)
+LOOKBACK = pd.Timedelta(3 * 365, unit="D")
 PRIOR_WEIGHT = 10.0  # shrinks thin local rates toward the council rate
 
 FINAL = {Outcome.GRANTED.value, Outcome.REFUSED.value, Outcome.SPLIT.value}

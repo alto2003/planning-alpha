@@ -61,6 +61,15 @@ def test_impossible_dates_become_blank_not_a_crash(tmp_path: Path) -> None:
     assert df["ReceivedDate"].notna().all()
 
 
+def test_epoch_conversion_edge_values() -> None:
+    from planning_alpha.pipeline.download import epoch_ms_to_utc
+
+    out = epoch_ms_to_utc(pd.Series([1_704_153_600_000, None, 9.3e18, -9.3e18, "bad"]))
+    assert str(out.dtype) == "datetime64[ms, UTC]"
+    assert out.iloc[0] == pd.Timestamp("2024-01-02", tz="UTC")
+    assert out.iloc[1:].isna().all()
+
+
 def test_types_follow_the_server_schema(tmp_path: Path) -> None:
     df = _run(tmp_path, FakeServer([make_feature(1), make_feature(2, NumResidentialUnits=None)]))
     assert str(df["NumResidentialUnits"].dtype) == "Int64"
