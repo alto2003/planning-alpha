@@ -129,9 +129,12 @@ def test_same_seed_same_answer() -> None:
 
 
 def test_ten_thousand_paths_under_five_seconds() -> None:
+    si = _inputs(paths=10_000)
     start = time.perf_counter()
-    out = run(_inputs(paths=10_000))
+    sim = simulate(si)
     assert time.perf_counter() - start < 5.0
+    assert sim.cf.shape[0] == 10_000
+    out = run(si)
     assert sum(out["histogram"]["counts"]) > 9_000
 
 

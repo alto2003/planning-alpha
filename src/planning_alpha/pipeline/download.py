@@ -70,7 +70,7 @@ def epoch_ms_to_utc(values: pd.Series) -> pd.Series:
     arr = (
         np.where(ok, np.round(np.where(ok, ms, 0.0)), 0.0).astype("int64").astype("datetime64[ms]")
     )
-    arr[~ok] = np.datetime64("NaT")
+    arr[~ok] = np.datetime64("NaT", "ms")
     return pd.Series(arr, index=values.index).dt.tz_localize("UTC")
 
 
