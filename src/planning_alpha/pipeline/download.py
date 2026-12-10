@@ -57,6 +57,10 @@ class SnapshotResult:
     rows: int
 
 
+MIN_DATE_MS = -2_208_988_800_000  # 1900-01-01
+MAX_DATE_MS = 4_102_444_800_000  # 2100-01-01
+
+
 def _to_frame(
     features: list[dict[str, Any]],
     field_types: dict[str, str],
@@ -75,7 +79,9 @@ def _to_frame(
         if name not in df.columns:
             df[name] = pd.Series([None] * len(df), dtype="object")
         if esri_type == "esriFieldTypeDate":
-            ms = pd.to_numeric(df[name], errors="coerce")
+            ms = pd.to_numeric(df[name], errors="coerce").astype("float64")
+            # Council typos can hold years like 20201 or 0201: blank anything outside 1900-2100.
+            ms = ms.where((ms >= MIN_DATE_MS) & (ms <= MAX_DATE_MS))
             df[name] = pd.to_datetime(ms, unit="ms", utc=True, errors="coerce").dt.as_unit("ms")
         elif esri_type in ESRI_TO_PANDAS:
             df[name] = df[name].astype(ESRI_TO_PANDAS[esri_type])

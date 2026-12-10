@@ -96,6 +96,18 @@ def _deal_example(args: argparse.Namespace) -> int:
     return 0
 
 
+def _build(args: argparse.Namespace) -> int:
+    import json
+
+    from planning_alpha.build import build_all
+
+    manifest = build_all(
+        None if args.synthetic else Path(args.root), Path(args.out), synthetic=args.synthetic
+    )
+    print(json.dumps(manifest, indent=2, default=str))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pa", description="Planning Alpha tools")
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -117,6 +129,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--snapshot", default=None, help="Path to a planning.parquet (default: latest)")
     p.add_argument("--out", default="data/reports")
     p.set_defaults(func=_profile)
+
+    b = sub.add_parser("build", help="Features, models, site scores and backtest in one go")
+    b.add_argument("--root", default="data/raw")
+    b.add_argument("--out", default="artifacts")
+    b.add_argument("--synthetic", action="store_true", help="Use made-up data (demo, tests)")
+    b.set_defaults(func=_build)
 
     e = sub.add_parser("deal-example", help="Print the corrected illustrative deal")
     e.add_argument("--monthly", action="store_true", help="Monthly periods, as in Excel")

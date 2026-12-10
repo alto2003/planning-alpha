@@ -49,6 +49,18 @@ def test_dates_become_utc_timestamps(tmp_path: Path) -> None:
     assert df["WithdrawnDate"].isna().all()
 
 
+def test_impossible_dates_become_blank_not_a_crash(tmp_path: Path) -> None:
+    year_22000 = 632_000_000_000_000
+    year_69 = -60_000_000_000_000
+    df = _run(
+        tmp_path,
+        FakeServer([make_feature(1, ExpiryDate=year_22000), make_feature(2, GrantDate=year_69)]),
+    )
+    assert df["ExpiryDate"].isna().all()
+    assert df["GrantDate"].isna().all()
+    assert df["ReceivedDate"].notna().all()
+
+
 def test_types_follow_the_server_schema(tmp_path: Path) -> None:
     df = _run(tmp_path, FakeServer([make_feature(1), make_feature(2, NumResidentialUnits=None)]))
     assert str(df["NumResidentialUnits"].dtype) == "Int64"
