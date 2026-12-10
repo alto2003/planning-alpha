@@ -103,7 +103,7 @@ def test_zone_groups() -> None:
     assert geo.zone_group(None) == "unknown"
 
 
-def _shapefile_zip(polys: dict[str, list[Polygon]], lonlat: bool = False) -> bytes:
+def _shapefile_zip(polys: dict[str, list[Polygon]], prj: str | None = None) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         for stem, shapes in polys.items():
@@ -117,6 +117,8 @@ def _shapefile_zip(polys: dict[str, list[Polygon]], lonlat: bool = False) -> byt
             zf.writestr(f"data/{stem}.shp", shp.getvalue())
             zf.writestr(f"data/{stem}.shx", shx.getvalue())
             zf.writestr(f"data/{stem}.dbf", dbf.getvalue())
+            if prj:
+                zf.writestr(f"data/{stem}.prj", prj)
     return buf.getvalue()
 
 
@@ -333,3 +335,41 @@ def test_config_lists_every_layer() -> None:
     assert {"zoning_current", "zoning_expired", "rzlt_2026", "flood_river_cfram"} <= set(layers)
     assert all(lay.licence for lay in layers.values())
     assert {lay.use for lay in layers.values()} == {"zoning", "rzlt", "flood"}
+
+
+def test_read_shapefile_zip_uses_the_prj() -> None:
+    import pyproj
+
+    wkt = pyproj.CRS.from_epsg(29902).to_wkt("WKT1_ESRI")
+    # Irish Grid square around Dublin's Spire (E 315904, N 234671 in Irish Grid).
+    data = _shapefile_zip({"x_0100": [box(315_800, 234_600, 316_000, 234_800)]}, prj=wkt)
+    df = geo.read_shapefile_zip(data)
+    g = shapely.from_wkb(df["geometry"].to_numpy())[0]
+    assert shapely.Point(715_830, 734_697).within(g)
+
+
+def test_read_shapefile_zip_drops_shapes_outside_ireland() -> None:
+    data = _shapefile_zip(
+        {
+            "x_1000": [
+                box(700_000, 730_000, 701_000, 731_000),
+                box(0, 0, 10, 10),
+                box(700_100, 730_100, 700_300, 730_300),
+            ]
+        }
+    )
+    df = geo.read_shapefile_zip(data)
+    assert len(df) == 2
+
+
+def test_rings_survive_bad_council_geometry() -> None:
+    bowtie = [[0, 0], [0, 10], [10, 0], [10, 10], [0, 0]]  # crosses itself
+    g = geo.rings_to_geometry([bowtie])
+    assert g is not None
+    assert g.geom_type in ("Polygon", "MultiPolygon")
+    anticlockwise = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]  # wrong winding only
+    g2 = geo.rings_to_geometry([anticlockwise])
+    assert g2 is not None
+    assert g2.area == pytest.approx(100)
+    assert geo.guess_crs(np.array([box(700_000, 730_000, 700_010, 730_010)])) == geo.ITM
+    assert geo.guess_crs(np.array([box(315_800, 234_600, 316_000, 234_800)])) == 29902

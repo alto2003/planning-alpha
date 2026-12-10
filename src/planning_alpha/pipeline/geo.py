@@ -26,12 +26,12 @@ import tempfile
 import time
 import zipfile
 from datetime import UTC, datetime
-from functools import reduce
 from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
+import pyproj
 import requests
 import shapefile
 import shapely
@@ -155,21 +155,86 @@ def looks_like(bounds: tuple[float, float, float, float]) -> str:
     return "unknown"
 
 
-def rings_to_geometry(rings: list[list[list[float]]]) -> shapely.Geometry | None:
-    """Esri polygon rings -> one valid shapely geometry. Even-odd rule, so holes and islands
-    inside holes come out right whatever the ring order."""
-    polys = [Polygon(r) for r in rings if len(r) >= 4]
-    if not polys:
+def guess_crs(geoms: np.ndarray) -> int | None:
+    """EPSG code from where most shapes sit, for files without a .prj. One stray shape
+    (a 0,0 sliver, say) cannot change the answer."""
+    c = shapely.get_coordinates(shapely.point_on_surface(geoms))
+    if not len(c):
         return None
-    geom = polys[0] if len(polys) == 1 else reduce(lambda a, b: a.symmetric_difference(b), polys)
-    return geom if geom.is_valid else shapely.make_valid(geom)
+    x, y = float(np.median(c[:, 0])), float(np.median(c[:, 1]))
+    if ITM_X[0] <= x <= ITM_X[1] and ITM_Y[0] <= y <= ITM_Y[1]:
+        return ITM
+    if -11.5 <= x <= -5.0 and 51.0 <= y <= 56.0:
+        return 4326
+    if 0 <= x <= 380_000 and 0 <= y <= 480_000:
+        return 29902  # Irish Grid (TM65)
+    if -1_300_000 <= x <= -500_000 and 6_600_000 <= y <= 7_600_000:
+        return 3857  # web Mercator
+    return None
 
 
-def _project_lonlat(geoms: np.ndarray) -> np.ndarray:
+def to_itm_geoms(geoms: np.ndarray, source: Any) -> np.ndarray:
+    """Reproject shapes from any CRS pyproj understands (EPSG code or .prj WKT) to ITM."""
+    crs = pyproj.CRS.from_user_input(source)
+    if crs.to_epsg() == ITM:
+        return geoms
+    tr = pyproj.Transformer.from_crs(crs, ITM, always_xy=True)
     return np.asarray(
-        shapely.transform(geoms, lambda xy: np.column_stack(to_itm(xy[:, 0], xy[:, 1]))),
+        shapely.transform(geoms, lambda xy: np.column_stack(tr.transform(xy[:, 0], xy[:, 1]))),
         dtype=object,
     )
+
+
+def inside_island(geoms: np.ndarray) -> np.ndarray:
+    c = shapely.get_coordinates(shapely.point_on_surface(geoms))
+    return np.asarray(
+        (c[:, 0] >= ITM_X[0])
+        & (c[:, 0] <= ITM_X[1])
+        & (c[:, 1] >= ITM_Y[0])
+        & (c[:, 1] <= ITM_Y[1])
+    )
+
+
+def _signed_area(ring: list[list[float]]) -> float:
+    xy = np.asarray(ring, dtype=float)[:, :2]
+    x, y = xy[:, 0], xy[:, 1]
+    return float(0.5 * np.sum(x[:-1] * y[1:] - x[1:] * y[:-1]))
+
+
+def _polygonal(g: shapely.Geometry) -> shapely.Geometry | None:
+    """Keep only the area parts (make_valid can leave stray lines and points)."""
+    if g is None or g.is_empty:
+        return None
+    if g.geom_type in ("Polygon", "MultiPolygon"):
+        return g
+    parts = [p for p in shapely.get_parts(g) if p.geom_type in ("Polygon", "MultiPolygon")]
+    return shapely.union_all(parts) if parts else None
+
+
+def rings_to_geometry(rings: list[list[list[float]]]) -> shapely.Geometry | None:
+    """Esri polygon rings -> one valid geometry. Esri draws outer rings clockwise and holes
+    anticlockwise; each ring is repaired on its own before outers are joined and holes cut,
+    so a council's self-crossing boundary cannot sink the whole layer."""
+    parts = [(r, _signed_area(r)) for r in rings if len(r) >= 4]
+    if not parts:
+        return None
+    fixed = [(_polygonal(shapely.make_valid(Polygon(r))), a) for r, a in parts]
+    fixed = [(g, a) for g, a in fixed if g is not None]
+    if not fixed:
+        return None
+    outers = [g for g, a in fixed if a < 0]
+    holes = [g for g, a in fixed if a > 0]
+    if not outers:  # wrong winding throughout: treat every ring as an outer
+        outers, holes = [g for g, _ in fixed], []
+    try:
+        geom = shapely.union_all(outers)
+        if holes:
+            geom = geom.difference(shapely.union_all(holes))
+    except shapely.errors.GEOSException:
+        geom = outers[0]
+    if not geom.is_valid:
+        geom = shapely.make_valid(geom)
+    return _polygonal(geom)
 
 
 # ----------------------------------------------------------------------------- download
@@ -215,6 +280,7 @@ def download_arcgis_layer(
         log.warning("%s: fields not on the server, skipped: %s", layer.name, missing)
     oid = info.object_id_field
     rows: list[dict[str, Any]] = []
+    bad_shapes = 0
     for page in client.iter_pages(
         out_fields=[oid, *fields],
         order_by=oid,
@@ -224,20 +290,31 @@ def download_arcgis_layer(
         extra={"maxAllowableOffset": layer.max_offset_m, "geometryPrecision": 1},
     ):
         for feat in page:
-            geom = rings_to_geometry((feat.get("geometry") or {}).get("rings") or [])
+            try:
+                geom = rings_to_geometry((feat.get("geometry") or {}).get("rings") or [])
+            except (shapely.errors.GEOSException, ValueError) as exc:
+                bad_shapes += 1
+                log.debug("%s: unusable shape skipped (%s)", layer.name, exc)
+                continue
             if geom is None or geom.is_empty:
                 continue
             attrs = feat.get("attributes") or {}
             rows.append({**{f: attrs.get(f) for f in [oid, *fields]}, "geometry": geom.wkb})
         log.info("%s: %s shapes so far", layer.name, len(rows))
+    if bad_shapes:
+        log.warning("%s: skipped %s unusable shapes", layer.name, bad_shapes)
     df = pd.DataFrame(rows, columns=[oid, *fields, "geometry"])
     for f in fields:
         if have[f] == "esriFieldTypeDate":
             df[f] = epoch_ms_to_utc(pd.to_numeric(df[f], errors="coerce"))
     if len(df):
-        where = looks_like(tuple(shapely.total_bounds(shapely.from_wkb(df["geometry"]))))
-        if where != "itm":
-            raise ArcGISError(f"{layer.name}: shapes are not in ITM ({where})")
+        geoms = shapely.from_wkb(df["geometry"].to_numpy())
+        if guess_crs(geoms) != ITM:
+            raise ArcGISError(f"{layer.name}: shapes are not in ITM")
+        keep = inside_island(geoms)
+        if not keep.all():
+            log.warning("%s: dropped %s shapes outside Ireland", layer.name, int((~keep).sum()))
+            df = df[keep].reset_index(drop=True)
     return _write(layer, df, out_root, now, started)
 
 
@@ -276,6 +353,11 @@ def read_shapefile_zip(data: bytes) -> pd.DataFrame:
             shx=io.BytesIO(zf.read(names[base + ".shx"])),
             dbf=io.BytesIO(zf.read(names[base + ".dbf"])),
         )
+        prj = (
+            zf.read(names[base + ".prj"]).decode("utf-8", "replace")
+            if base + ".prj" in names
+            else None
+        )
         stem = Path(name).stem
         geoms, rps = [], []
         for sr in reader.iterShapeRecords():
@@ -289,12 +371,26 @@ def read_shapefile_zip(data: bytes) -> pd.DataFrame:
         if not geoms:
             continue
         arr = np.asarray(geoms, dtype=object)
-        where = looks_like(tuple(shapely.total_bounds(arr)))
-        if where == "lonlat":
-            arr = _project_lonlat(arr)
-        elif where != "itm":
-            log.warning("skipping %s: coordinates are neither ITM nor lon/lat", name)
+        source: Any = prj or guess_crs(arr)
+        if source is None:
+            log.warning("skipping %s: no .prj and the coordinates are not recognised", name)
             continue
+        try:
+            arr = to_itm_geoms(arr, source)
+        except pyproj.exceptions.CRSError as exc:
+            guessed = guess_crs(arr)
+            if guessed is None:
+                log.warning("skipping %s: unreadable .prj (%s)", name, exc)
+                continue
+            arr = to_itm_geoms(arr, guessed)
+        keep = inside_island(arr)
+        if not keep.all():
+            log.warning("%s: dropped %s shapes outside Ireland", name, int((~keep).sum()))
+            arr, rps = arr[keep], [r for r, k in zip(rps, keep, strict=True) if k]
+        if not len(arr):
+            log.warning("skipping %s: nothing left inside Ireland", name)
+            continue
+        log.info("%s: %s shapes, CRS %s", name, len(arr), "from .prj" if prj else source)
         bad = ~shapely.is_valid(arr)
         if bad.any():
             arr[bad] = shapely.make_valid(arr[bad])
