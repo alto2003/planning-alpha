@@ -300,6 +300,9 @@ select:focus, .field input:focus { outline: 0; border-color: var(--gorse); box-s
 .site-meta { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 .site-head h1 { max-width: 62ch; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chips.facts:empty { display: none; }
+.chips.facts { margin-top: 6px; }
+.chip.fact { background: transparent; border-style: dashed; }
 .chip { font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: var(--hover); border: 1px solid var(--rule); color: var(--ink-2); }
 
 .hero { border-radius: 26px; padding: 26px; display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 28px; }

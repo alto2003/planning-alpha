@@ -6,6 +6,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -190,3 +192,19 @@ def test_workbook_reader_rejects_large_files() -> None:
     with pytest.raises(WorkbookError, match="5 MB"):
         read_assumptions(b"0" * (5 * 1024 * 1024 + 1))
     assert Path(REPO_ROOT / "excel").exists()
+
+
+def test_site_facts_in_words() -> None:
+    from planning_alpha.api.labels import site_facts
+
+    facts = site_facts(
+        pd.Series(
+            {"zone_group": "residential_new", "zone_gzt": "R1", "flood_zone": "A", "on_rzlt": 1.0}
+        )
+    )
+    labels = [f["label"] for f in facts]
+    assert labels == ["Zoned: New housing (R1)", "Flood zone A", "On the 2026 RZLT map"]
+    blank = pd.Series(
+        {"zone_group": "unknown", "zone_gzt": pd.NA, "flood_zone": pd.NA, "on_rzlt": np.nan}
+    )
+    assert site_facts(blank) == []

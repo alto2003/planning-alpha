@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 FEATURE_LABELS: dict[str, str] = {
     "log_units": "Scheme size (number of homes)",
     "is_apartment": "Apartments in the scheme",
@@ -31,7 +33,68 @@ FEATURE_LABELS: dict[str, str] = {
     "log_desc_len": "Length of the description",
     "log_density": "Homes per hectare",
     "fi_requested": "Council asked for further information",
+    "flood_a": "In flood zone A (1 in 100 river, 1 in 200 sea)",
+    "flood_b": "In flood zone A or B (1 in 1000)",
 }
+
+ZONE_WORDS: dict[str, str] = {
+    "residential_new": "New housing",
+    "residential_existing": "Existing housing",
+    "reserve": "Strategic reserve",
+    "centre_mixed": "Town centre or mixed use",
+    "commercial": "Commercial or industrial",
+    "community": "Community use",
+    "green": "Open space or amenity",
+    "rural": "Agricultural or rural",
+    "infrastructure": "Transport or utilities",
+    "other": "Other zoning",
+}
+
+
+def site_facts(site: Any) -> list[dict[str, str]]:
+    """Map facts for a scheme, in words, for chips beside its description."""
+    out: list[dict[str, str]] = []
+
+    def text(key: str) -> str | None:
+        v = site.get(key)
+        return v if isinstance(v, str) and v else None
+
+    group, code = text("zone_group"), text("zone_gzt")
+    if group in ZONE_WORDS:
+        out.append(
+            {
+                "label": f"Zoned: {ZONE_WORDS[group]}" + (f" ({code})" if code else ""),
+                "detail": "Development plan zoning in force on the day it was lodged (MyPlan GZT).",
+            }
+        )
+    flood = text("flood_zone")
+    if flood == "A":
+        out.append(
+            {
+                "label": "Flood zone A",
+                "detail": "Inside the OPW 1-in-100-year river or "
+                "1-in-200-year coastal flood extent. Community-scale map, not a survey.",
+            }
+        )
+    elif flood == "B":
+        out.append(
+            {
+                "label": "Flood zone B",
+                "detail": "Inside the OPW 1-in-1000-year flood "
+                "extent. Community-scale map, not a survey.",
+            }
+        )
+    rzlt = site.get("on_rzlt")
+    if isinstance(rzlt, int | float) and rzlt == 1:
+        out.append(
+            {
+                "label": "On the 2026 RZLT map",
+                "detail": "Zoned, serviced land liable "
+                "to Residential Zoned Land Tax: 3% of market value a year while it sits idle.",
+            }
+        )
+    return out
+
 
 GLOSSARY: dict[str, str] = {
     "IRR": "Annual return on the equity, counting when each euro goes in and comes out.",

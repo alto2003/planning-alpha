@@ -140,8 +140,10 @@ class ArcGISClient:
         page_size: int = 1000,
         return_geometry: bool = False,
         out_sr: int | None = None,
+        extra: dict[str, Any] | None = None,
     ) -> Iterator[list[dict[str, Any]]]:
-        """Yield lists of features ({'attributes': ..., 'geometry': ...}) page by page."""
+        """Yield lists of features ({'attributes': ..., 'geometry': ...}) page by page.
+        `extra` adds query parameters, such as maxAllowableOffset to thin polygon edges."""
         bad = [f for f in out_fields if is_personal_field(f)]
         if bad:
             raise ArcGISError(f"Refusing to request personal-data fields: {bad}")
@@ -157,6 +159,8 @@ class ArcGISClient:
             }
             if out_sr is not None:
                 params["outSR"] = out_sr
+            if extra:
+                params.update(extra)
             payload = self._get_json(f"{self.layer_url}/query", params)
             features: list[dict[str, Any]] = payload.get("features", [])
             if features:

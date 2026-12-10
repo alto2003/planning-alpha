@@ -96,13 +96,38 @@ def _deal_example(args: argparse.Namespace) -> int:
     return 0
 
 
+def _geo(args: argparse.Namespace) -> int:
+    """Download each map layer; a layer that fails is reported and skipped."""
+    from planning_alpha.pipeline.geo import download_layer, load_geo_layers
+
+    layers = load_geo_layers()
+    names = list(layers) if args.layer == "all" else [args.layer]
+    failed = []
+    for name in names:
+        if name not in layers:
+            log.error("Unknown layer '%s'. Known: %s", name, ", ".join(layers))
+            return 2
+        try:
+            path = download_layer(layers[name], Path(args.out))
+            print(f"{name}: {path}")
+        except Exception as exc:  # one bad host must not stop the others
+            log.error("%s failed: %s", name, exc)
+            failed.append(name)
+    if failed:
+        print(f"failed: {', '.join(failed)}")
+    return 1 if failed and len(failed) == len(names) else 0
+
+
 def _build(args: argparse.Namespace) -> int:
     import json
 
     from planning_alpha.build import build_all
 
     manifest = build_all(
-        None if args.synthetic else Path(args.root), Path(args.out), synthetic=args.synthetic
+        None if args.synthetic else Path(args.root),
+        Path(args.out),
+        synthetic=args.synthetic,
+        geo_root=Path(args.geo) if args.geo else None,
     )
     print(json.dumps(manifest, indent=2, default=str))
     return 0
@@ -134,7 +159,13 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--root", default="data/raw")
     b.add_argument("--out", default="artifacts")
     b.add_argument("--synthetic", action="store_true", help="Use made-up data (demo, tests)")
+    b.add_argument("--geo", default=None, help="Map layers folder from `pa geo` (optional)")
     b.set_defaults(func=_build)
+
+    g = sub.add_parser("geo", help="Download zoning, serviced-land and flood map layers")
+    g.add_argument("--layer", default="all", help="A name from config/geo.yaml, or all")
+    g.add_argument("--out", default="data/geo")
+    g.set_defaults(func=_geo)
 
     e = sub.add_parser("deal-example", help="Print the corrected illustrative deal")
     e.add_argument("--monthly", action="store_true", help="Monthly periods, as in Excel")

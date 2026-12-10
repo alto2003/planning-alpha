@@ -296,7 +296,11 @@ def train(
         )
     best = min(valid_scores, key=lambda k: valid_scores[k]["brier"])
 
-    medians = {f: float(tr[f].astype("float64").median()) for f in num_features(live)}
+    medians = {
+        f: m
+        for f in num_features(live)
+        if not np.isnan(m := float(tr[f].astype("float64").median()))
+    }
     model = ApprovalModel(best, fitted[best], medians=medians)
     eval_drift = yearly_drift(pd.concat([tr, va]))
     model.calib_a, model.calib_b = _platt(model.raw(va), va["approved"].to_numpy(), eval_drift)

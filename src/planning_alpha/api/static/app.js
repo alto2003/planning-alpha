@@ -512,6 +512,7 @@ function renderSiteHead() {
     $("#site-meta").textContent = "Your own site";
     $("#site-title").textContent = `A site not on the register, priced with ${c === "any Irish council" ? "national" : `${c}'s`} average odds and timing`;
     $("#site-chips").innerHTML = "";
+    $("#site-facts").innerHTML = "";
     return;
   }
   $("#site-meta").textContent = `${s.council}, reference ${s.app_id.split("/").pop()}`;
@@ -540,6 +541,7 @@ function renderUnder() {
   const u = S.under, pl = u.planning, c = u.cases;
   syncForm();
   const live = pl.odds_basis === "further_info";
+  $("#site-facts").innerHTML = (pl.site_facts || []).map((f) => `<span class="chip fact" title="${esc(f.detail)}">${esc(f.label)}</span>`).join("");
   $("#odds-model").textContent = live
     ? `Model ${fmt.pct(pl.p_approval_model, 0)} live, ${fmt.pct(pl.p_filing, 0)} at filing`
     : `Model ${fmt.pct(pl.p_approval_model, 0)}`;

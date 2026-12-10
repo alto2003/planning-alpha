@@ -47,6 +47,10 @@ SCORE_COLUMNS = [
     "flood_text",
     "tall",
     "fi_requested",
+    "zone_gzt",
+    "zone_group",
+    "flood_zone",
+    "on_rzlt",
 ]
 
 
@@ -77,7 +81,11 @@ def score_sites(
 
 
 def build_all(
-    raw_root: Path | None, out: Path, synthetic: bool = False, snapshot: pd.Timestamp | None = None
+    raw_root: Path | None,
+    out: Path,
+    synthetic: bool = False,
+    snapshot: pd.Timestamp | None = None,
+    geo_root: Path | None = None,
 ) -> dict[str, Any]:
     started = datetime.now(UTC)
     if synthetic:
@@ -99,7 +107,7 @@ def build_all(
         snapshot = snapshot or pd.Timestamp(p_path.parent.name, tz="UTC")
         sources = {"planning": str(p_path), "shd": str(s_path) if s_path else "missing"}
 
-    fb = build_features(planning, shd, snapshot, label=label)
+    fb = build_features(planning, shd, snapshot, label=label, geo_root=geo_root)
     save(fb, out / "features")
     am = approval.train(fb.table, label)
     live = approval.train(fb.table, label, live=True)
@@ -119,6 +127,7 @@ def build_all(
         "sources": sources,
         "version": version,
         "rows": {"features": len(fb.table), "scored": len(scores)},
+        "map_layers": fb.card.get("map_layers", {}),
         "approval": {
             "chosen": am.name,
             "test": {

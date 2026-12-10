@@ -4,6 +4,12 @@ One line per choice and why. Newest first.
 
 | Date | Area | Decision | Why |
 | --- | --- | --- | --- |
+| 2026-12-10 | Model | Calibration carries half of the latest yearly change in approval log-odds forward | Approval rose every year 2022-2026 (70% to 85%); an unadjusted model trails it. Weight 0.5 chosen on 2023 to 2024 before the 2025+ test years were seen; it cut the test decile gap and the backtest gap (3.6 to 1.4 points) |
+| 2026-12-10 | Model | Deployed odds: slope from out-of-time refits, level matched to the latest fifth of decided schemes | The final model has already seen recent years, so an out-of-time intercept would double-count the catch-up |
+| 2026-12-10 | Model | Separate "live" model with the further-information flag, used only for waiting schemes once FI is requested | FI is known weeks after lodging, so it cannot sit in the at-filing model; with it, test AUC is 0.74. "No FI yet" is not used: councils report it late |
+| 2026-12-10 | Data | Zoning = the plan in force on the lodging date (current plus expired GZT plans) | Today's zoning reflects what got built, which would leak the outcome into older rows |
+| 2026-12-10 | Data | RZLT map is a site fact only, not a model input | The 2026 map drops land that has since been developed, so it encodes past outcomes |
+| 2026-12-10 | Data | Flood zones from OPW extents (A = 1 in 100 river or 1 in 200 sea, B = 1 in 1000) | Physical hazard with no look-ahead; mirrors the Planning System and Flood Risk Management Guidelines. Non-commercial licence |
 | 2026-12-10 | Data | Location = point geometry in ITM (EPSG:2157) | The national layer's `ITMEasting`/`ITMNorthing` attributes are empty for all 515,083 rows |
 | 2026-12-10 | Data | "Appealed" needs a case number with 4+ digits, or a real appeal decision | 493,154 rows hold a blank reference; others hold placeholders like `PL06D.` |
 | 2026-12-10 | Models | Approval: logistic vs gradient boosting, chosen by Brier score on the year after training; final refit on all years with out-of-time calibration | Honest out-of-sample choice, and the deployed model still learns the post-June-2025 regime |

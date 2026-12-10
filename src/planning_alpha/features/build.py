@@ -26,6 +26,7 @@ from planning_alpha.pipeline.decisions import (
     classify_series,
     permission_kind,
 )
+from planning_alpha.pipeline.geo import geo_features
 from planning_alpha.pipeline.units import best_units, units_series
 
 REFORM_DATE = pd.Timestamp("2025-06-18", tz="UTC")  # An Coimisiún Pleanála established
@@ -86,8 +87,11 @@ APPROVAL_FEATURES_NUM = [
     "storeys_max",
     "log_desc_len",
     "log_density",
+    # From the map layers (pipeline/geo.py); blank when the layers are missing.
+    "flood_a",
+    "flood_b",
 ]
-APPROVAL_FEATURES_CAT = ["council"]
+APPROVAL_FEATURES_CAT = ["council", "zone_group"]
 
 
 @dataclass(frozen=True)
@@ -341,6 +345,7 @@ def build_features(
     min_units: int = 10,
     councils: list[str] | None = None,
     label: str = "real",
+    geo_root: Path | None = None,
 ) -> FeatureBuild:
     snapshot = snapshot if snapshot is not None else pd.Timestamp.now(tz="UTC").floor("D")
     parts = [_planning_rows(planning)]
@@ -361,7 +366,11 @@ def build_features(
     if councils:
         rows = rows[rows["council"].isin(councils)]
     rows = rows.sort_values("received").reset_index(drop=True)
-    return FeatureBuild(rows, data_card(rows, snapshot, label))
+    geo, geo_card = geo_features(rows, geo_root)
+    rows = pd.concat([rows, geo], axis=1)
+    card = data_card(rows, snapshot, label)
+    card["map_layers"] = geo_card
+    return FeatureBuild(rows, card)
 
 
 def data_card(rows: pd.DataFrame, snapshot: pd.Timestamp, label: str) -> dict[str, Any]:

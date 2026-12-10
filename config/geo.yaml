@@ -1,0 +1,65 @@
+# Map layers joined to each scheme's location by `pa geo` + `pa build --geo`.
+# All are public. Each is downloaded in ITM (EPSG:2157) or converted to it.
+# The weekly job carries on without any layer that fails to download.
+
+layers:
+  zoning_current:
+    kind: arcgis
+    use: zoning
+    title: Generalised Zoning Types (GZT), current development plans (MyPlan.ie)
+    url: https://services.arcgis.com/NzlPQPKn5QF9v2US/arcgis/rest/services/GZT_Current_Plan/FeatureServer/0
+    publisher: Department of Housing, Local Government and Heritage
+    licence: CC BY 4.0
+    licence_url: https://data-housinggovie.opendata.arcgis.com/datasets/housinggovie::gzt-current-plan
+    fields: [ZONE_GZT, LA_NAME, PLAN_NAME, PLAN_FROM, PLAN_TO, CURRENT_PLAN]
+    note: Not every council has supplied its plan yet; schemes outside coverage get "unknown".
+
+  zoning_expired:
+    kind: arcgis
+    use: zoning
+    title: Generalised Zoning Types (GZT), expired development plans (MyPlan.ie)
+    url: https://services.arcgis.com/NzlPQPKn5QF9v2US/arcgis/rest/services/GZT_Expired_Plan/FeatureServer/0
+    publisher: Department of Housing, Local Government and Heritage
+    licence: CC BY 4.0
+    fields: [ZONE_GZT, LA_NAME, PLAN_NAME, PLAN_FROM, PLAN_TO, CURRENT_PLAN]
+    note: Lets older schemes get the plan that was in force when they were filed.
+
+  rzlt_2026:
+    kind: arcgis
+    use: rzlt
+    title: Residential Zoned Land Tax, final map for 2026
+    url: https://services.arcgis.com/NzlPQPKn5QF9v2US/arcgis/rest/services/Residential_Zoned_Land_Tax_Final_Map2026_view/FeatureServer/0
+    publisher: Department of Housing, Local Government and Heritage
+    licence: CC BY 4.0
+    licence_url: https://data.gov.ie/dataset/residential-zoned-land-tax-final-map-for-2026
+    fields: []   # only the shapes: zoned, serviced land liable to the 3% annual tax
+    note: Shown as a site fact, not used by the model (the map is drawn after the decisions it would predict).
+
+  flood_river_cfram:
+    kind: shapefile_zip
+    use: flood
+    title: OPW CFRAM river flood extents, current scenario (10, 100, 1000 year)
+    url: https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/cfram/esds_floodmap_ext_f_c.zip
+    publisher: Office of Public Works
+    licence: CC BY-NC-ND 4.0
+    licence_url: https://data.gov.ie/dataset/cfram-river-flood-extents-current-scenario
+    note: Non-commercial use only. Community-scale maps, not for single properties.
+
+  flood_coast_cfram:
+    kind: shapefile_zip
+    use: flood
+    title: OPW CFRAM coastal flood extents, current scenario (10, 200, 1000 year)
+    url: https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/cfram/esds_floodmap_ext_c_c.zip
+    publisher: Office of Public Works
+    licence: CC BY-NC-ND 4.0
+    licence_url: https://data.gov.ie/dataset/cfram-coastal-flood-extents-current-scenario
+    note: Non-commercial use only. Community-scale maps, not for single properties.
+
+  flood_river_nifm:
+    kind: shapefile_zip
+    use: flood
+    title: OPW National Indicative Fluvial Mapping, current scenario (outside CFRAM areas)
+    url: https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/nifm/nifm_ext_f_c.zip
+    publisher: Office of Public Works
+    licence: CC BY-NC-ND 4.0
+    note: Non-commercial use only. Indicative, coarser than CFRAM.

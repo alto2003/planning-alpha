@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field, model_validator
 
-from planning_alpha.api.labels import FEATURE_LABELS, eur, mult, pct
+from planning_alpha.api.labels import FEATURE_LABELS, eur, mult, pct, site_facts
 from planning_alpha.api.state import AppState
 from planning_alpha.engine.deal import (
     DealInputs,
@@ -90,6 +90,7 @@ def _site_block(state: AppState, req: DealRequest) -> dict[str, Any]:
             "already_lodged": bool(lodged),
             "drivers": drivers,
             "odds_basis": str(site.get("odds_basis", "filing")),
+            "site_facts": site_facts(site),
             "p_filing": round(float(site.get("p_filing", site["p_approval"])), 4),
         }
     else:

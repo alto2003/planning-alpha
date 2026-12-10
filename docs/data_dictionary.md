@@ -94,6 +94,13 @@ One row per scheme of 10+ homes (student schemes excluded). Built by `features/b
 | council_refusal_rate_3y | Council refusals in the 3 years before lodging, shrunk toward the national rate |
 | local_refusal_rate_3y, local_decided_3y | Same within 1 km, and how many decisions that rests on |
 | site_prior_apps, site_prior_refusal | Earlier applications, and any refusal, within 25 m |
+| lrd, amend, retention, ext_duration, change_use, phase, care | More words found in the description (0/1): large-scale residential development, amendment, retention, extension of duration, change of use, a phase, nursing or older people's housing |
+| storeys_max | Tallest storey count written in the description (blank if none) |
+| log_desc_len | Log of the description's length in characters |
+| log_density | Log of homes per hectare (blank when the site area is missing) |
+| zone_gzt, zone_group | Development plan zoning (MyPlan GZT code) **in force on the lodging date**, and its group; `unknown` outside coverage or between plans |
+| flood_zone, flood_a, flood_b | OPW flood extent the site sits in: A = 1 in 100 river or 1 in 200 sea, B = 1 in 1000; `none` outside; blank when the flood layers are missing |
+| on_rzlt | 1 if the site is on the 2026 Residential Zoned Land Tax map. A site fact only, never a model input (the map postdates the decisions) |
 | duration_months, event | Months from lodging to final decision (or to today / withdrawal when censored); 1 if decided |
 
 ## Site scores: `artifacts/site_scores.parquet`
@@ -102,7 +109,9 @@ Everything the app shows per scheme.
 
 | Field | Meaning |
 | --- | --- |
-| p_approval | Calibrated chance of planning, after any appeal |
+| p_approval | Best odds today: live odds for waiting schemes where the council asked for further information, otherwise at-filing odds |
+| p_filing | Calibrated chance of planning from what was known at lodging |
+| odds_basis | `filing` or `further_info` (which model gave p_approval) |
 | p_decided_6m ... p_decided_24m | Chance the final decision has arrived by then |
 | median_decision_months | Month by which half of similar schemes are decided |
 | decision_cdf | JSON list: chance decided by month 0..60 |
@@ -111,6 +120,6 @@ Everything the app shows per scheme.
 
 | File | What |
 | --- | --- |
-| `models/approval/<version>/` and `models/timing/<version>/` | `model.joblib` plus `card.json` (metrics, quality checks, limits) |
+| `models/approval/<version>/`, `models/approval_live/<version>/` and `models/timing/<version>/` | `model.joblib` plus `card.json` (metrics, quality checks, limits) |
 | `backtest.json` | Walk-forward predicted vs actual approval by quarter |
 | `manifest.json` | What was built, from which snapshot, headline metrics |

@@ -13,7 +13,7 @@ permissions:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       # Empty until you add the secret; the upload steps are skipped while it is empty.
       GCS_BUCKET: ${{ secrets.GCS_BUCKET }}
@@ -35,8 +35,14 @@ jobs:
       - name: Dublin profile and decision review file
         run: pa profile --root data/raw --out data/reports
 
+      # Zoning, serviced land (RZLT) and flood maps. A host that is down only blanks its
+      # features for the week; the build still runs.
+      - name: Download zoning, serviced-land and flood maps
+        continue-on-error: true
+        run: pa geo --out data/geo
+
       - name: Build features, models, site scores and backtest
-        run: pa build --root data/raw --out artifacts
+        run: pa build --root data/raw --out artifacts --geo data/geo
 
       # The app serves from these files. They hold no personal data (applicant fields are
       # never downloaded) and are small, so they live on their own branch, replaced each week.
