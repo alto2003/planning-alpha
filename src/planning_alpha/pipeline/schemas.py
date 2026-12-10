@@ -107,6 +107,13 @@ PLANNING_RAW = pa.DataFrameSchema(
         "AppealDecisionDate": _date(),
         "FIRequestDate": _date(),
         "FIRecDate": _date(),
+        # Point geometry in ITM; the national layer leaves ITMEasting/ITMNorthing empty.
+        "itm_x": pa.Column(
+            "float64", pa.Check.in_range(*ITM_X, raise_warning=True), nullable=True, required=False
+        ),
+        "itm_y": pa.Column(
+            "float64", pa.Check.in_range(*ITM_Y, raise_warning=True), nullable=True, required=False
+        ),
     },
     checks=[
         pa.Check(_no_personal_columns, error="personal-data column present"),

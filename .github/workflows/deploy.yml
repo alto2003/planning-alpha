@@ -1,0 +1,74 @@
+name: Release and deploy
+
+# Tag a version (git tag v1.0.0 && git push --tags) to publish a GitHub release and deploy.
+# "Run workflow" deploys main without a release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the GitHub release with the Excel deal engine attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" "excel/planning_alpha_deal_engine.xlsx#Planning Alpha deal engine.xlsx" \
+            --title "Planning Alpha $GITHUB_REF_NAME" --notes-file notes.md
+
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+      GCP_REGION: ${{ vars.GCP_REGION || 'europe-west1' }}
+      IMAGE: ${{ vars.GCP_REGION || 'europe-west1' }}-docker.pkg.dev/${{ secrets.GCP_PROJECT }}/planning-alpha/app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bring in the latest real models (artifacts branch)
+        run: |
+          if git fetch --depth 1 origin artifacts; then
+            git --work-tree=deploy/artifacts checkout origin/artifacts -- .
+            git reset -q
+            echo "Using models from: $(python3 -c 'import json;print(json.load(open("deploy/artifacts/manifest.json"))["version"])')"
+          else
+            echo "No artifacts branch yet: the image will serve the synthetic demo."
+          fi
+      - name: Build image
+        run: docker build -t "app:${{ github.sha }}" .
+      - name: Smoke test
+        run: |
+          docker run -d --name pa -p 8080:8080 "app:${{ github.sha }}"
+          for i in $(seq 1 30); do curl -fs localhost:8080/v1/health && break; sleep 2; done
+          curl -fs localhost:8080/v1/health | grep '"status":"ok"'
+
+      # Cloud Run. Skipped until the secrets exist (see docs/runbook.md, "Deploy").
+      - name: Authenticate to Google Cloud
+        if: env.GCP_PROJECT != ''
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+        if: env.GCP_PROJECT != ''
+      - name: Push to Artifact Registry
+        if: env.GCP_PROJECT != ''
+        run: |
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+          docker tag "app:${{ github.sha }}" "${IMAGE}:${{ github.sha }}"
+          docker push "${IMAGE}:${{ github.sha }}"
+      - name: Deploy to Cloud Run
+        if: env.GCP_PROJECT != ''
+        run: |
+          gcloud run deploy planning-alpha --image "${IMAGE}:${{ github.sha }}" \
+            --region "$GCP_REGION" --allow-unauthenticated \
+            --memory 2Gi --cpu 2 --min-instances 0 --max-instances 3 --concurrency 40 --quiet
+          gcloud run services describe planning-alpha --region "$GCP_REGION" --format 'value(status.url)'

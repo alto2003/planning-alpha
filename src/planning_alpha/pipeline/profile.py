@@ -14,7 +14,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from planning_alpha.pipeline.decisions import Outcome, classify_series, review_table
+from planning_alpha.pipeline.decisions import (
+    Outcome,
+    appeal_flag,
+    classify_series,
+    review_table,
+)
 from planning_alpha.pipeline.schemas import DUBLIN_COUNCILS
 from planning_alpha.pipeline.units import best_units, units_series
 
@@ -85,7 +90,7 @@ def council_profile(df: pd.DataFrame, min_units: int = MIN_UNITS) -> pd.DataFram
             )
             if len(final)
             else None,
-            "appealed": int(big["AppealRefNumber"].notna().sum()),
+            "appealed": int(appeal_flag(big["AppealRefNumber"], big["appeal_outcome"]).sum()),
         }
         for f in KEY_FIELDS:
             row[f"blank_pct_{f}"] = round(100 * g[f].isna().mean(), 1)

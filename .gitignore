@@ -31,3 +31,8 @@ service-account*.json
 
 # Excel lock files
 ~$*.xlsx
+
+# Built models and scores live on the "artifacts" branch, not on main
+artifacts/
+deploy/artifacts/*
+!deploy/artifacts/README.md

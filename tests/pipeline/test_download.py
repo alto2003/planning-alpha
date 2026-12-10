@@ -70,6 +70,16 @@ def test_epoch_conversion_edge_values() -> None:
     assert out.iloc[1:].isna().all()
 
 
+def test_point_layers_keep_their_coordinates(tmp_path: Path) -> None:
+    feats = [make_feature(1), make_feature(2)]
+    feats[0]["geometry"] = {"x": 715_826.5, "y": 734_697.6}
+    feats[1]["geometry"] = {"x": None, "y": None}
+    df = _run(tmp_path, FakeServer(feats), return_geometry=True)
+    assert df["itm_x"].iloc[0] == pytest.approx(715_826.5)
+    assert df["itm_y"].iloc[0] == pytest.approx(734_697.6)
+    assert pd.isna(df["itm_x"].iloc[1])
+
+
 def test_types_follow_the_server_schema(tmp_path: Path) -> None:
     df = _run(tmp_path, FakeServer([make_feature(1), make_feature(2, NumResidentialUnits=None)]))
     assert str(df["NumResidentialUnits"].dtype) == "Int64"

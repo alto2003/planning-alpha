@@ -124,3 +124,28 @@ def review_table(
     return grouped.sort_values([council_col, "count"], ascending=[True, False]).reset_index(
         drop=True
     )
+
+
+_CASE_NUMBER = r"\d{4,}"
+
+
+def appeal_flag(refs: pd.Series, appeal_outcomes: pd.Series) -> pd.Series:
+    """True where a scheme really went to appeal. Councils fill the reference field with blanks,
+    "n/a" or bare prefixes like "PL06D.", so a reference counts only if it holds a case number
+    (4+ digits), or the appeal decision itself is a real outcome."""
+    ref = refs.astype("string").str.strip()
+    has_ref = ref.str.contains(_CASE_NUMBER, regex=True).fillna(False).astype(bool)
+    decided = (
+        appeal_outcomes.isin(
+            [
+                Outcome.GRANTED.value,
+                Outcome.REFUSED.value,
+                Outcome.SPLIT.value,
+                Outcome.APPEAL_WITHDRAWN.value,
+                Outcome.WITHDRAWN.value,
+            ]
+        )
+        .fillna(False)
+        .astype(bool)
+    )
+    return (has_ref | decided).astype(bool)

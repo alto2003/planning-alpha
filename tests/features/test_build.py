@@ -163,3 +163,18 @@ def test_save_writes_table_and_card(planning: pd.DataFrame, tmp_path: Path) -> N
     card = (tmp_path / "data_card.json").read_text(encoding="utf-8")
     assert '"synthetic"' in card
     assert fb.card["rows"] == len(fb.table)
+
+
+def test_coordinates_fall_back_to_point_geometry(planning: pd.DataFrame) -> None:
+    geo = planning.assign(
+        itm_x=planning["ITMEasting"],
+        itm_y=planning["ITMNorthing"],
+        ITMEasting=np.nan,
+        ITMNorthing=np.nan,
+    )
+    t = build_features(geo, None, SNAPSHOT).table
+    assert t["x"].notna().mean() > 0.99
+    assert (t["local_decided_3y"] > 0).any()
+    no_xy = geo.assign(itm_x=np.nan, itm_y=np.nan)
+    t2 = build_features(no_xy, None, SNAPSHOT).table  # must not crash without locations
+    assert t2["local_refusal_rate_3y"].notna().all()

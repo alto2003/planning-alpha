@@ -18,7 +18,13 @@ import numpy as np
 import pandas as pd
 from scipy.spatial import cKDTree
 
-from planning_alpha.pipeline.decisions import Outcome, classify, classify_series, permission_kind
+from planning_alpha.pipeline.decisions import (
+    Outcome,
+    appeal_flag,
+    classify,
+    classify_series,
+    permission_kind,
+)
 from planning_alpha.pipeline.units import best_units, units_series
 
 REFORM_DATE = pd.Timestamp("2025-06-18", tz="UTC")  # An Coimisiún Pleanála established
@@ -70,6 +76,22 @@ class FeatureBuild:
     card: dict[str, Any]
 
 
+def _coord(df: pd.DataFrame, attr: str, geom: str) -> pd.Series:
+    """Attribute coordinate when filled, else the point geometry (both ITM metres)."""
+    a = pd.to_numeric(df[attr], errors="coerce").astype("float64") if attr in df else None
+    g = pd.to_numeric(df[geom], errors="coerce").astype("float64") if geom in df else None
+    if a is None and g is None:
+        return pd.Series(np.nan, index=df.index)
+    if a is None:
+        out = g
+    elif g is None:
+        out = a
+    else:
+        out = a.where(a.notna() & (a > 0), g)
+    assert out is not None
+    return out.where(out > 0)
+
+
 def _planning_rows(df: pd.DataFrame) -> pd.DataFrame:
     units = best_units(df["NumResidentialUnits"], df["DevelopmentDescription"])
     council_outcome = classify_series(df["Decision"])
@@ -82,8 +104,8 @@ def _planning_rows(df: pd.DataFrame) -> pd.DataFrame:
             "source": "council",
             "council": df["PlanningAuthority"].astype(str),
             "description": df["DevelopmentDescription"].astype("string"),
-            "x": df["ITMEasting"].astype("float64"),
-            "y": df["ITMNorthing"].astype("float64"),
+            "x": _coord(df, "ITMEasting", "itm_x"),
+            "y": _coord(df, "ITMNorthing", "itm_y"),
             "units": units["units"],
             "units_source": units["units_source"],
             "site_area": df["AreaofSite"].astype("float64"),
@@ -91,7 +113,7 @@ def _planning_rows(df: pd.DataFrame) -> pd.DataFrame:
             "council_outcome": council_outcome,
             "council_decision_date": df["DecisionDate"],
             "withdrawn_date": df["WithdrawnDate"],
-            "appealed": df["AppealRefNumber"].notna(),
+            "appealed": appeal_flag(df["AppealRefNumber"], appeal_outcome),
             "appeal_outcome": appeal_outcome,
             "appeal_decision_date": df["AppealDecisionDate"],
             "fi_requested": df["FIRequestDate"].notna(),
@@ -207,7 +229,7 @@ def _history(rows: pd.DataFrame) -> pd.DataFrame:
     local_count = np.zeros(n)
     site_apps = np.zeros(n)
     site_refusal = np.zeros(n)
-    neighbours = tree.query_ball_point(xy, r=LOCAL_RADIUS_M)
+    neighbours = tree.query_ball_point(np.where(has_xy[:, None], xy, 1e12), r=LOCAL_RADIUS_M)
     for i in range(n):
         t = received[i]
         if not has_xy[i]:

@@ -84,7 +84,10 @@ def _to_frame(
         row = dict(feat.get("attributes") or {})
         if with_centroid:
             geom = feat.get("geometry") or {}
-            centroid = polygon_centroid(geom.get("rings") or [])
+            if "x" in geom and "y" in geom:  # point layer
+                centroid = (geom["x"], geom["y"]) if geom["x"] is not None else None
+            else:
+                centroid = polygon_centroid(geom.get("rings") or [])
             row["itm_x"], row["itm_y"] = centroid if centroid else (None, None)
         records.append(row)
     df = pd.DataFrame.from_records(records)

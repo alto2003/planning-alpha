@@ -1,0 +1,13 @@
+.git
+.github
+data
+tests
+docs
+scripts
+**/__pycache__
+*.pyc
+.venv
+.mypy_cache
+.ruff_cache
+.pytest_cache
+artifacts

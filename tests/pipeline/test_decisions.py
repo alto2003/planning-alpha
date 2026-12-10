@@ -110,3 +110,24 @@ def test_review_table_counts_per_council() -> None:
     ]
     assert int(row["count"].iloc[0]) == 2
     assert table.loc[table["PlanningAuthority"] == "B", "outcome"].iloc[0] == "unknown"
+
+
+def test_appeal_flag_ignores_blank_and_placeholder_references() -> None:
+    import pandas as pd
+
+    from planning_alpha.pipeline.decisions import appeal_flag
+
+    refs = pd.Series(
+        ["", "   ", None, "n/a", "PL06D.", "ABP-314766-22", "321639-25", ""], dtype="string"
+    )
+    outcomes = pd.Series(["none"] * 7 + ["refused"])
+    assert appeal_flag(refs, outcomes).tolist() == [
+        False,
+        False,
+        False,
+        False,
+        False,
+        True,
+        True,
+        True,
+    ]

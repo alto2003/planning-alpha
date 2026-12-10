@@ -12,7 +12,10 @@ sources:
     window_note: Holds the last 10 years of applications; older records drop off as the window rolls.
     order_by: OBJECTID
     page_size: 2000
-    return_geometry: false
+    # The ITMEasting/ITMNorthing attributes are empty nationally; the location lives in the
+    # point geometry, so ask for it in ITM (EPSG:2157).
+    return_geometry: true
+    out_sr: 2157
     drop_fields:
       - ApplicantForename
       - ApplicantSurname

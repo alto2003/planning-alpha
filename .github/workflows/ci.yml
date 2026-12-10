@@ -28,3 +28,43 @@ jobs:
         run: mypy
       - name: Tests
         run: pytest --cov --cov-report=term-missing
+
+  container:
+    # Builds the production image and checks it starts and serves the app.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image (synthetic demo build inside)
+        run: docker build -t planning-alpha:ci .
+      - name: Start and smoke-test
+        run: |
+          docker run -d --name pa -p 8080:8080 planning-alpha:ci
+          for i in $(seq 1 30); do curl -fs localhost:8080/v1/health && break; sleep 2; done
+          curl -fs localhost:8080/v1/health | grep '"status":"ok"'
+          curl -fs localhost:8080/ | grep -q "Planning Alpha"
+          curl -fs -X POST localhost:8080/v1/underwrite -H 'content-type: application/json' -d '{}' | grep -q '"max_bid"'
+      - name: Container logs
+        if: always()
+        run: docker logs pa || true
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Known-vulnerable dependencies (pip-audit)
+        run: |
+          pip install pip-audit
+          pip install .
+          pip-audit --progress-spinner off
+      - name: Secrets in the repo (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
