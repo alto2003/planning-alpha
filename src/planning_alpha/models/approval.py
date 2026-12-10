@@ -2,8 +2,9 @@
 
 - Split by time: train on early years, choose and calibrate on the next year, test on the
   latest years. Never a random split: the real question is "does it predict the future?"
-- Two candidates: logistic regression (the explainable baseline) and gradient boosting.
-  The one with the lower validation Brier score wins; the test set is touched once.
+- Three candidates: logistic regression (the explainable baseline), gradient boosting, and a
+  text-aware logistic regression that also reads the description (TF-IDF of words and word
+  pairs). The one with the lower validation Brier score wins; the test set is touched once.
 - Probabilities are calibrated (Platt scaling on the validation year).
 """
 
@@ -16,6 +17,7 @@ import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
@@ -58,8 +60,37 @@ def _preprocessor() -> ColumnTransformer:
     )
 
 
+TABULAR = APPROVAL_FEATURES_CAT + APPROVAL_FEATURES_NUM
+COLUMNS = {"logistic": TABULAR, "boosting": TABULAR, "text": [*TABULAR, "description"]}
+
+
+def design(df: pd.DataFrame, name: str) -> pd.DataFrame:
+    """The columns a candidate reads, with text made safe for the vectoriser."""
+    x = df[COLUMNS[name]]
+    if "description" in x:
+        x = x.assign(description=x["description"].fillna("").astype(str))
+    return x
+
+
 def candidates() -> dict[str, Pipeline]:
+    text = ColumnTransformer(
+        [
+            ("tab", _preprocessor(), TABULAR),
+            (
+                "txt",
+                TfidfVectorizer(
+                    ngram_range=(1, 2),
+                    min_df=5,
+                    max_features=40_000,
+                    sublinear_tf=True,
+                    strip_accents="unicode",
+                ),
+                "description",
+            ),
+        ]
+    )
     return {
+        "text": Pipeline([("pre", text), ("clf", LogisticRegression(C=0.25, max_iter=5000))]),
         "logistic": Pipeline(
             [("pre", _preprocessor()), ("clf", LogisticRegression(C=0.5, max_iter=5000))]
         ),
@@ -97,8 +128,7 @@ class ApprovalModel:
     card: dict[str, Any] = field(default_factory=dict)
 
     def raw(self, df: pd.DataFrame) -> np.ndarray:
-        cols = APPROVAL_FEATURES_CAT + APPROVAL_FEATURES_NUM
-        return np.asarray(self.pipeline.predict_proba(df[cols])[:, 1], dtype=float)
+        return np.asarray(self.pipeline.predict_proba(design(df, self.name))[:, 1], dtype=float)
 
     def predict(self, df: pd.DataFrame) -> np.ndarray:
         z = self.calib_a * _logit(self.raw(df)) + self.calib_b
@@ -173,7 +203,6 @@ def _out_of_time(
     labelled: pd.DataFrame, name: str, folds: int = 4
 ) -> tuple[np.ndarray, np.ndarray]:
     """Predictions for each later block from a model fitted only on earlier blocks."""
-    cols = APPROVAL_FEATURES_CAT + APPROVAL_FEATURES_NUM
     blocks = np.array_split(np.arange(len(labelled)), folds + 1)
     ps, ys = [], []
     for k in range(1, len(blocks)):
@@ -181,8 +210,8 @@ def _out_of_time(
         nxt = labelled.iloc[blocks[k]]
         if past["approved"].nunique() < 2 or len(nxt) == 0:
             continue
-        pipe = candidates()[name].fit(past[cols], past["approved"].astype(int))
-        ps.append(pipe.predict_proba(nxt[cols])[:, 1])
+        pipe = candidates()[name].fit(design(past, name), past["approved"].astype(int))
+        ps.append(pipe.predict_proba(design(nxt, name))[:, 1])
         ys.append(nxt["approved"].to_numpy().astype(int))
     if not ps:
         return np.array([]), np.array([])
@@ -198,13 +227,14 @@ def train(
     tr, va, te = split_by_time(features, train_end, valid_end)
     if min(len(tr), len(va)) < 50 or tr["approved"].nunique() < 2:
         raise ValueError(f"too few labelled rows: train {len(tr)}, valid {len(va)}")
-    cols = APPROVAL_FEATURES_CAT + APPROVAL_FEATURES_NUM
     fitted: dict[str, Pipeline] = {}
     valid_scores: dict[str, dict[str, Any]] = {}
     for name, pipe in candidates().items():
-        pipe.fit(tr[cols], tr["approved"].astype(int))
+        pipe.fit(design(tr, name), tr["approved"].astype(int))
         fitted[name] = pipe
-        valid_scores[name] = metrics(va["approved"].to_numpy(), pipe.predict_proba(va[cols])[:, 1])
+        valid_scores[name] = metrics(
+            va["approved"].to_numpy(), pipe.predict_proba(design(va, name))[:, 1]
+        )
     best = min(valid_scores, key=lambda k: valid_scores[k]["brier"])
 
     model = ApprovalModel(
@@ -246,7 +276,7 @@ def train(
     # regime count), calibrated on out-of-time predictions from expanding-window refits.
     labelled = pd.concat([tr, va, te]).sort_values("received")
     oot_p, oot_y = _out_of_time(labelled, best)
-    final = candidates()[best].fit(labelled[cols], labelled["approved"].astype(int))
+    final = candidates()[best].fit(design(labelled, best), labelled["approved"].astype(int))
     evaluated = model
     model = ApprovalModel(best, final, medians=evaluated.medians)
     if len(oot_y) >= 50 and len(np.unique(oot_y)) == 2:
@@ -259,7 +289,8 @@ def train(
         "model": "approval",
         "data": data_label,
         "chosen": best,
-        "features": cols,
+        "features": COLUMNS[best],
+        "candidates": list(COLUMNS),
         "train": {"rows": len(tr), "to": str(train_end.date())},
         "valid": {
             "rows": len(va),

@@ -13,8 +13,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from planning_alpha.features.build import APPROVAL_FEATURES_CAT, APPROVAL_FEATURES_NUM
-from planning_alpha.models.approval import candidates
+from planning_alpha.models.approval import candidates, design
 
 GATE_GAP = 0.05
 
@@ -25,7 +24,6 @@ def walk_forward(
     start: str = "2024-01-01",
     end: str = "2025-12-31",
 ) -> dict[str, Any]:
-    cols = APPROVAL_FEATURES_CAT + APPROVAL_FEATURES_NUM
     labelled = features[features["approved"].notna()]
     quarters = pd.period_range(start, end, freq="Q")
     rows, all_p, all_y = [], [], []
@@ -36,8 +34,8 @@ def walk_forward(
         target = labelled[(labelled["received"] >= q_start) & (labelled["received"] <= q_end)]
         if len(known) < 100 or len(target) < 10 or known["approved"].nunique() < 2:
             continue
-        pipe = candidates()[model].fit(known[cols], known["approved"].astype(int))
-        p = pipe.predict_proba(target[cols])[:, 1]
+        pipe = candidates()[model].fit(design(known, model), known["approved"].astype(int))
+        p = pipe.predict_proba(design(target, model))[:, 1]
         y = target["approved"].to_numpy()
         all_p.append(p)
         all_y.append(y)

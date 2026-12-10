@@ -729,7 +729,7 @@ const GATE_WORDS = {
   concordance_at_least_0_65: "Orders decision times well (concordance 0.65 or more)",
   horizon_gap_within_5_points: "Share decided by 6, 12 and 18 months within 5 points of reality",
 };
-const MODEL_WORDS = { logistic: "Logistic regression", boosting: "Gradient-boosted trees" };
+const MODEL_WORDS = { logistic: "Logistic regression", boosting: "Gradient-boosted trees", text: "Logistic regression that also reads the description" };
 
 async function loadReport() {
   if (S.reportLoaded) return;

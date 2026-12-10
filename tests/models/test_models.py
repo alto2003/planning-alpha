@@ -40,7 +40,8 @@ def test_split_is_by_time(features: pd.DataFrame) -> None:
 
 
 def test_approval_learns_real_signal(am: approval.ApprovalModel) -> None:
-    assert am.name in {"logistic", "boosting"}
+    assert am.name in {"logistic", "boosting", "text"}
+    assert set(am.card["valid"]["scores"]) == {"logistic", "boosting", "text"}
     assert am.card["test"]["auc"] > 0.6
     assert am.card["data"] == "synthetic"
     assert set(am.card["gates"]) == {
