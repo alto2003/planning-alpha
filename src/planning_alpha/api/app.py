@@ -373,6 +373,9 @@ def model_report() -> dict[str, Any]:
     return {
         "data": s.manifest.get("data"),
         "approval": s.approval_card,
+        "approval_live": s.approval_live_card or None,
+        "live_scored": int((s.scores["odds_basis"] != "filing").sum()),
+        "map_layers": s.manifest.get("map_layers") or {},
         "timing": s.timing_card,
         "backtest": backtest,
         "feature_labels": FEATURE_LABELS,
