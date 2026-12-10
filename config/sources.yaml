@@ -1,0 +1,35 @@
+# Public data sources pulled by `pa download`.
+# Personal-data fields are never requested from the server: they are left out of outFields,
+# and any field whose name looks personal is refused by a safety check before saving.
+
+sources:
+  planning:
+    title: National Planning Application Database (all 31 planning authorities)
+    url: https://services.arcgis.com/NzlPQPKn5QF9v2US/arcgis/rest/services/IrishPlanningApplications/FeatureServer/0
+    publisher: Department of Housing, Local Government and Heritage
+    licence: CC BY 4.0
+    licence_url: https://data.gov.ie/dataset/national-planning-applications
+    window_note: Holds the last 10 years of applications; older records drop off as the window rolls.
+    order_by: OBJECTID
+    page_size: 2000
+    return_geometry: false
+    drop_fields:
+      - ApplicantForename
+      - ApplicantSurname
+      - ApplicantAddress
+    date_fields_epoch_ms: true
+
+  shd:
+    title: Strategic Housing Development (SHD) applications made to An Bord Pleanála / An Coimisiún Pleanála
+    url: https://services-eu1.arcgis.com/o56BSnENmD5mYs3j/arcgis/rest/services/SHD_Applications/FeatureServer/0
+    publisher: An Coimisiún Pleanála
+    licence: To confirm (see docs/licence_log.md)
+    licence_url: https://data.gov.ie/dataset/strategic-housing-development-applications
+    window_note: Schemes of 100+ homes or 200+ student beds made directly to the Board, 2017-2022.
+    order_by: OBJECTID
+    page_size: 1000
+    # Polygons in ITM (EPSG:2157). We keep only the area-weighted centroid.
+    return_geometry: true
+    out_sr: 2157
+    drop_fields: []
+    date_fields_epoch_ms: true

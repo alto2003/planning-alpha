@@ -1,0 +1,71 @@
+name: Weekly data snapshot
+
+# Every Monday 06:00 UTC, plus a manual "Run workflow" button.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Empty until you add the secret; the upload steps are skipped while it is empty.
+      GCS_BUCKET: ${{ secrets.GCS_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e .
+
+      - name: Download planning applications (all 31 councils)
+        run: pa download --source planning --out data/raw
+      - name: Download SHD applications
+        run: pa download --source shd --out data/raw
+      - name: Validate snapshots
+        run: pa validate --root data/raw
+      - name: Dublin profile and decision review file
+        run: pa profile --root data/raw --out data/reports
+
+      # Long-term storage. Runs only once the GCS secrets are set (see docs/runbook.md).
+      - name: Authenticate to Google Cloud
+        if: env.GCS_BUCKET != ''
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - name: Upload snapshots to Cloud Storage
+        if: env.GCS_BUCKET != ''
+        uses: google-github-actions/upload-cloud-storage@v2
+        with:
+          path: data/raw
+          destination: ${{ env.GCS_BUCKET }}/raw
+          parent: false
+
+      # Always keep a copy as a workflow artifact too.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-${{ github.run_id }}
+          path: |
+            data/raw
+            data/reports
+          retention-days: 90
+
+      - name: Open an issue if the job failed
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `Weekly data snapshot failed (${new Date().toISOString().slice(0, 10)})`,
+              body: `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}\n\nThe site keeps serving the last good snapshot. See docs/runbook.md.`,
+            });

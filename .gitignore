@@ -1,0 +1,33 @@
+# Data never goes in git: raw snapshots hold public records and are large.
+data/
+*.parquet
+*.csv
+!tests/fixtures/*.csv
+!config/*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Secrets and local settings
+.env
+.env.*
+*.key
+service-account*.json
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Excel lock files
+~$*.xlsx
