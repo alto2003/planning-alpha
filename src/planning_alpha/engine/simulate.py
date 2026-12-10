@@ -337,6 +337,7 @@ def run(inputs: SimInputs, terms: WaterfallTerms | None = None) -> dict[str, Any
             "chance_misses_pref": round(float((np.nan_to_num(lp_irr, nan=-1) < pref).mean()), 4),
             "mean_gp_promote_eur": round(float(wf["promote"].mean()), 0),
         },
+        "multiple_histogram": _multiple_histogram(flex.multiple),
         "histogram": {
             "edges": [round(float(e), 3) for e in hist_edges],
             "counts": [int(c) for c in hist],
@@ -349,6 +350,12 @@ def priced(deal: DealInputs, price: float, scale_costs: bool = True) -> DealInpu
     """Same deal at another price; stamp duty and fees keep their share of price if asked."""
     costs = deal.acquisition_costs * price / deal.price if scale_costs else deal.acquisition_costs
     return deal.model_copy(update={"price": price, "acquisition_costs": costs})
+
+
+def _multiple_histogram(multiple: np.ndarray) -> dict[str, list[Any]]:
+    edges = np.round(np.arange(0.0, 3.01, 0.1), 2)
+    counts, _ = np.histogram(np.clip(multiple, 0, 2.999), bins=edges)
+    return {"edges": [float(e) for e in edges], "counts": [int(c) for c in counts]}
 
 
 def max_price_simulated(

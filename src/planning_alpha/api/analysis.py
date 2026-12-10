@@ -43,6 +43,11 @@ class DealRequest(BaseModel):
     paths: int = Field(default=5_000, ge=500, le=20_000)
     seed: int = Field(default=42, ge=0, le=2**31)
     options: OptionTerms = Field(default_factory=OptionTerms)
+    auto_sale_month: bool = Field(
+        default=True,
+        description="Sell at lodging + expected decision + months to sell, instead of the "
+        "fixed hold in the deal terms",
+    )
 
     @model_validator(mode="after")
     def _monthly(self) -> DealRequest:
@@ -111,6 +116,29 @@ def _site_block(state: AppState, req: DealRequest) -> dict[str, Any]:
     return info
 
 
+def expected_decision_months(cdf: list[float]) -> float:
+    """Average months to a final decision from the curve (capped at its last month)."""
+    arr = np.asarray(cdf, dtype=float)
+    return float(np.sum(1.0 - arr[:-1]))
+
+
+def effective_deal(req: DealRequest, planning: dict[str, Any]) -> DealInputs:
+    """The deal as underwritten: with auto sale month, the sale follows the planning
+    decision so the fixed plan and the simulation tell the same story."""
+    if not req.auto_sale_month:
+        return req.deal
+    d = req.deal
+    filing = 0 if planning["already_lodged"] else d.planning_spend_end
+    hold = filing + round(expected_decision_months(planning["decision_cdf"]))
+    hold += req.options.sale_lag_months
+    floor = max(
+        1,
+        d.planning_spend_end if d.planning_spend > 0 else 1,
+        d.construction_start + d.construction_periods - 1 if d.construction_periods else 1,
+    )
+    return d.model_copy(update={"hold_periods": int(max(hold, floor))})
+
+
 def _case(result: Any) -> dict[str, Any]:
     return {
         "equity_in": round(result.equity_in, 0),
@@ -123,30 +151,34 @@ def _case(result: Any) -> dict[str, Any]:
 
 def underwrite(state: AppState, req: DealRequest) -> dict[str, Any]:
     planning = _site_block(state, req)
+    deal = effective_deal(req, planning)
     p = planning["p_approval"]
     scenarios = [
         Scenario(name="approval", probability=p, sale_price=req.value_approved),
         Scenario(name="refusal", probability=1 - p, sale_price=req.value_refused),
     ]
-    approved = run_deal(req.deal, req.value_approved)
-    refused = run_deal(req.deal, req.value_refused)
-    weighted = probability_weighted(req.deal, scenarios)
-    bid = max_price(req.deal, scenarios, req.target_irr, tol=1_000)
+    approved = run_deal(deal, req.value_approved)
+    refused = run_deal(deal, req.value_refused)
+    weighted = probability_weighted(deal, scenarios)
+    bid = max_price(deal, scenarios, req.target_irr, tol=1_000)
     wf = run_waterfall(
         approved.ledger["equity_in"], approved.ledger["equity_out"], req.waterfall, 12
     )
     delays = {
-        f"{m}m": _round(run_deal(req.deal.delayed(m), req.value_approved).irr_annual)
-        for m in (6, 12)
+        f"{m}m": _round(run_deal(deal.delayed(m), req.value_approved).irr_annual) for m in (6, 12)
     }
     out: dict[str, Any] = {
         "planning": planning,
         "deal": {
-            "price": req.deal.price,
-            "total_cost": round(req.deal.total_cost, 0),
-            "debt": round(req.deal.debt, 0),
-            "loan_to_cost": round(req.deal.ltc, 4),
-            "hold_months": req.deal.hold_periods,
+            "price": deal.price,
+            "total_cost": round(deal.total_cost, 0),
+            "debt": round(deal.debt, 0),
+            "loan_to_cost": round(deal.ltc, 4),
+            "hold_months": deal.hold_periods,
+            "auto_sale_month": req.auto_sale_month,
+            "expected_decision_months": round(
+                expected_decision_months(planning["decision_cdf"]), 1
+            ),
         },
         "cases": {
             "approval": _case(approved),
@@ -165,6 +197,7 @@ def underwrite(state: AppState, req: DealRequest) -> dict[str, Any]:
             "gp_promote": round(wf.gp_promote, 0),
         },
     }
+    out["effective_deal"] = deal.model_dump()
     out["headline"] = _headline(out)
     return out
 

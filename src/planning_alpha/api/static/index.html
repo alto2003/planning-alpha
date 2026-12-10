@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en-IE" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planning Alpha</title>
+<meta name="description" content="Price Irish planning risk into land deals: approval odds, decision timing, returns and max bid.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#E8ECE7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C1512" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23178A55'/%3E%3Cpath d='M6 23c3-7 6-11 10-11s7 4 10 11' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M11 23c1.6-3.6 3.2-5.6 5-5.6s3.4 2 5 5.6' fill='none' stroke='white' stroke-opacity='.6' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='9' r='2.4' fill='%23E3B341'/%3E%3C/svg%3E">
+<link rel="preload" href="/static/fonts/MonaSans-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="landscape" aria-hidden="true">
+  <div class="glow glow-moss"></div>
+  <div class="glow glow-heather"></div>
+  <div class="glow glow-gorse"></div>
+  <svg class="contours" id="contours" preserveAspectRatio="xMidYMid slice"></svg>
+</div>
+
+<a class="skip" href="#main">Skip to analysis</a>
+
+<header class="topbar glass">
+  <a class="brand" href="/" aria-label="Planning Alpha home">
+    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" class="mark-bg"/>
+      <path d="M6 23c3-7 6-11 10-11s7 4 10 11" class="mark-line"/>
+      <path d="M11 23c1.6-3.6 3.2-5.6 5-5.6s3.4 2 5 5.6" class="mark-line faint"/>
+      <circle cx="16" cy="9" r="2.4" class="mark-dot"/>
+    </svg>
+    <span>Planning Alpha</span>
+  </a>
+
+  <nav class="tabs segmented" role="tablist" aria-label="Views">
+    <button role="tab" aria-selected="true" aria-controls="view-atlas" id="tab-atlas" data-view="atlas">Atlas</button>
+    <button role="tab" aria-selected="false" aria-controls="view-underwrite" id="tab-underwrite" data-view="underwrite">Underwrite</button>
+    <button role="tab" aria-selected="false" aria-controls="view-models" id="tab-models" data-view="models">Model report</button>
+    <button role="tab" aria-selected="false" aria-controls="view-method" id="tab-method" data-view="method">How it works</button>
+  </nav>
+
+  <div class="topbar-right">
+    <span class="data-badge" id="data-badge" hidden></span>
+    <div class="segmented theme-switch" role="radiogroup" aria-label="Theme">
+      <button role="radio" aria-checked="true" data-theme-choice="auto" title="Match my device">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M10 3.5a6.5 6.5 0 0 1 0 13z" class="fill"/></svg><span class="sr">Auto</span>
+      </button>
+      <button role="radio" aria-checked="false" data-theme-choice="light" title="Light">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6"/><path d="M10 2v2.2M10 15.8V18M2 10h2.2M15.8 10H18M4.3 4.3l1.6 1.6M14.1 14.1l1.6 1.6M4.3 15.7l1.6-1.6M14.1 5.9l1.6-1.6"/></svg><span class="sr">Light</span>
+      </button>
+      <button role="radio" aria-checked="false" data-theme-choice="dark" title="Dark">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.6A6.5 6.5 0 0 1 7.4 4.5a6.5 6.5 0 1 0 8.1 8.1z"/></svg><span class="sr">Dark</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ========================================================= ATLAS -->
+<section class="view atlas" id="view-atlas" role="tabpanel" aria-labelledby="tab-atlas">
+  <div class="atlas-stage" id="atlas-stage" aria-label="3D map of housing schemes in Ireland. Use the list in Underwrite for a text view."></div>
+
+  <div class="atlas-intro glass">
+    <h1 class="atlas-title">Every housing scheme in Ireland, priced for planning risk.</h1>
+    <p class="atlas-lede">Each column is a scheme of ten or more homes. Taller means more homes; the colour is the chance it gets planning. Click a column to see what the land is worth.</p>
+    <dl class="atlas-stats" id="atlas-stats"></dl>
+    <div class="atlas-actions">
+      <button class="primary" type="button" id="atlas-start">Underwrite a site</button>
+      <button class="ghost" type="button" id="atlas-dublin">Fly to Dublin</button>
+    </div>
+  </div>
+
+  <div class="atlas-legend glass" aria-hidden="true">
+    <p class="ramp-title">Chance of planning</p>
+    <div class="ramp"><span class="ramp-bar"></span></div>
+    <div class="ramp-labels"><span>35% or less</span><span>55%</span><span>75% or more</span></div>
+    <p class="ramp-note"><svg viewBox="0 0 12 20"><path d="M3 18V6M9 18V2"/></svg>Taller column, more homes</p>
+  </div>
+
+  <div class="atlas-controls glass">
+    <div class="segmented" role="radiogroup" aria-label="Which schemes">
+      <button type="button" role="radio" aria-checked="true" data-atlas-filter="all">All schemes</button>
+      <button type="button" role="radio" aria-checked="false" data-atlas-filter="pending">Waiting for a decision</button>
+    </div>
+    <p class="atlas-hint">Drag to turn, scroll or pinch to zoom</p>
+  </div>
+
+  <aside class="atlas-card glass" id="atlas-card" hidden aria-live="polite">
+    <button class="close" type="button" id="atlas-close" aria-label="Close">
+      <svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+    </button>
+    <p class="site-meta" id="ac-meta"></p>
+    <h2 id="ac-title"></h2>
+    <div class="ac-odds">
+      <div class="ac-ring" id="ac-ring"></div>
+      <div>
+        <p class="ac-big" id="ac-p"></p>
+        <p class="muted" id="ac-p-note">chance of planning</p>
+      </div>
+    </div>
+    <dl class="ac-facts" id="ac-facts"></dl>
+    <button class="primary" type="button" id="ac-go">Underwrite this site</button>
+  </aside>
+
+  <p class="atlas-fallback" id="atlas-fallback" hidden>This browser can't draw the 3D map. Everything else works: open Underwrite to pick a site from the list.</p>
+</section>
+
+<!-- ========================================================= UNDERWRITE -->
+<section class="view" id="view-underwrite" role="tabpanel" aria-labelledby="tab-underwrite" hidden>
+  <div class="workbench">
+
+    <aside class="pane sites glass" aria-label="Sites">
+      <div class="pane-head">
+        <h2>Sites</h2>
+        <span class="count" id="site-count"></span>
+      </div>
+      <label class="search">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2L17 17"/></svg>
+        <input id="site-q" type="search" placeholder="Search description or reference" autocomplete="off" aria-label="Search sites">
+      </label>
+      <div class="filters">
+        <select id="site-council" aria-label="Council"><option value="">All councils</option></select>
+        <select id="site-status" aria-label="Status">
+          <option value="all">Any status</option>
+          <option value="pending">Waiting</option>
+          <option value="granted">Granted</option>
+          <option value="refused">Refused</option>
+        </select>
+        <select id="site-sort" aria-label="Sort">
+          <option value="recent">Newest first</option>
+          <option value="odds_high">Best odds</option>
+          <option value="odds_low">Worst odds</option>
+          <option value="size">Most homes</option>
+        </select>
+      </div>
+      <button class="site-row custom" id="custom-site" type="button">
+        <span class="custom-plus" aria-hidden="true">+</span>
+        <span><strong>Price a site that isn't listed</strong><br><span class="muted">Uses the council's average odds and timing</span></span>
+      </button>
+      <ul class="site-list" id="site-list" aria-live="polite"></ul>
+      <button class="ghost more" id="site-more" type="button" hidden>Show more</button>
+    </aside>
+
+    <main class="analysis" id="main" tabindex="-1">
+      <div class="site-head">
+        <p class="site-meta" id="site-meta"></p>
+        <h1 id="site-title">Loading sites…</h1>
+        <div class="chips" id="site-chips"></div>
+      </div>
+
+      <section class="hero glass strong" aria-label="Deal calculator">
+        <div class="calc">
+          <label class="calc-price" for="calc-price">
+            <span class="calc-label">Land price</span>
+            <span class="calc-input"><span class="cur" aria-hidden="true">€</span><input id="calc-price" inputmode="decimal" autocomplete="off" spellcheck="false"></span>
+          </label>
+          <ol class="calc-steps" id="calc-steps" aria-label="What drives the return"></ol>
+          <div class="calc-result">
+            <span class="calc-label">Odds-weighted return</span>
+            <span class="calc-out"><strong id="calc-irr">–</strong><span id="calc-mult" class="muted"></span></span>
+          </div>
+          <div class="calc-bid">
+            <div class="bid-line">
+              <span class="calc-label">Max bid for a</span>
+              <span class="target-input"><input id="calc-target" inputmode="decimal" aria-label="Target IRR"><span aria-hidden="true">%</span></span>
+              <span class="calc-label">return</span>
+            </div>
+            <p class="hero-number" id="bid-number">–</p>
+            <p class="hero-sub" id="bid-sub"></p>
+            <button class="primary" id="use-bid" type="button" hidden>Use this price</button>
+          </div>
+        </div>
+        <figure class="chart-wrap hero-chart">
+          <figcaption class="chart-title">Odds-weighted IRR at each land price</figcaption>
+          <div class="chart" id="chart-price" role="img" aria-label="IRR at each land price"></div>
+          <p class="note" id="price-note"></p>
+        </figure>
+      </section>
+
+      <div class="glass sheet">
+        <section class="block" aria-labelledby="planning-h">
+          <h2 id="planning-h">Planning</h2>
+          <div class="two-col">
+            <figure class="chart-wrap">
+              <figcaption class="chart-title">Chance the final decision has arrived, by month after lodging</figcaption>
+              <div class="chart" id="chart-clock" role="img" aria-label="Decision timing curve"></div>
+              <p class="note" id="clock-note"></p>
+            </figure>
+            <figure class="chart-wrap">
+              <figcaption class="chart-title">What moves this site's approval odds</figcaption>
+              <div class="drivers" id="drivers"></div>
+              <p class="note">Each bar: how far the odds move compared with a typical scheme.</p>
+            </figure>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="returns-h">
+          <h2 id="returns-h">Returns by planning outcome</h2>
+          <div class="table-scroll">
+            <table class="ledger" id="returns-table">
+              <thead><tr><th scope="col">Outcome</th><th scope="col">Chance</th><th scope="col">Equity in</th><th scope="col">Equity out</th><th scope="col">Profit</th><th scope="col">Multiple</th><th scope="col">IRR</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note" id="delay-note"></p>
+        </section>
+
+        <section class="block" aria-labelledby="range-h">
+          <div class="block-head">
+            <h2 id="range-h">Range of outcomes</h2>
+            <button class="ghost small" id="rerun" type="button">Run new scenarios</button>
+          </div>
+          <p class="note lead" id="range-lead">Simulating timing, planning outcome and exit price together…</p>
+          <figure class="chart-wrap">
+            <figcaption class="chart-title">Equity multiple across simulated outcomes</figcaption>
+            <div class="chart" id="chart-hist" role="img" aria-label="Distribution of equity multiples"></div>
+          </figure>
+          <dl class="ledger-strip" id="sim-stats"></dl>
+          <p class="note" id="refusal-note"></p>
+        </section>
+
+        <section class="block" aria-labelledby="fund-h">
+          <h2 id="fund-h">Fund view</h2>
+          <dl class="ledger-strip" id="fund-stats"></dl>
+          <p class="note">LP = outside investors, GP = the manager. The GP earns carry above the preferred return.</p>
+        </section>
+      </div>
+    </main>
+
+    <aside class="pane terms glass" aria-label="Deal terms">
+      <div class="pane-head">
+        <h2>Deal terms</h2>
+        <button class="ghost small" id="reset-terms" type="button">Reset</button>
+      </div>
+      <form id="terms" autocomplete="off" novalidate></form>
+      <div class="terms-actions">
+        <button class="primary" id="download-memo" type="button">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></svg>
+          Download IC memo
+        </button>
+        <div class="row">
+          <label class="ghost small file">
+            <input type="file" id="upload-xlsx" accept=".xlsx">Load from Excel
+          </label>
+          <a class="ghost small" href="/download/deal-engine.xlsx">Excel model</a>
+        </div>
+        <p class="note" id="terms-status" role="status"></p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ========================================================= MODEL REPORT -->
+<section class="view" id="view-models" role="tabpanel" aria-labelledby="tab-models" hidden>
+  <div class="reading glass sheet" id="model-report">
+    <p class="note">Loading the model report…</p>
+  </div>
+</section>
+
+<!-- ========================================================= METHOD -->
+<section class="view" id="view-method" role="tabpanel" aria-labelledby="tab-method" hidden>
+  <div class="reading glass sheet">
+    <h1>How Planning Alpha works</h1>
+    <p class="intro">It answers one question for a land deal in Ireland: given the chance of getting planning, and how long the decision takes, what can you pay and still hit your return?</p>
+
+    <h2>The steps</h2>
+    <ol class="steps">
+      <li><strong>Public planning records.</strong> Every application from the national planning register (about 510,000, last ten years) plus the fast-track Strategic Housing Development cases. Names and addresses of applicants are never collected. Refreshed every Monday.</li>
+      <li><strong>One row per housing scheme.</strong> Schemes of 10 or more homes, each described only with what was known on the day it was lodged: the council's recent refusal rate, refusals within 1 km, earlier applications on the same site, and words in the description such as protected structure, flood or build-to-rent.</li>
+      <li><strong>Approval odds.</strong> Several models are trained on older years and tested on years they never saw. The best one on that test is kept, then re-fitted on all years and calibrated, so 70% means roughly 7 in 10 such schemes were granted.</li>
+      <li><strong>Decision timing.</strong> A survival model estimates the chance the final decision, appeals included, has arrived by each month. Applications still waiting count too, so slow councils are not flattered.</li>
+      <li><strong>Deal engine.</strong> Month-by-month cash flows for equity, debt, design spend and build cost, the same maths as the Excel model, checked to the euro.</li>
+      <li><strong>Simulation.</strong> Thousands of futures: approve or refuse, early or late decision, higher or lower exit value. After a refusal it picks the best of selling, appealing or redesigning. The max bid is the highest price that still meets your target.</li>
+    </ol>
+
+    <h2>What it does not know</h2>
+    <ul class="plain">
+      <li>Site specifics a planner would read: zoning maps, height guidance, objections, pre-planning meetings.</li>
+      <li>Your exit values. They come from you or your valuer, not from the model.</li>
+      <li>The full effect of the 2025 planning reform. There are only a few months of decisions since An Coimisiún Pleanála replaced An Bord Pleanála.</li>
+    </ul>
+
+    <h2>Data and licences</h2>
+    <ul class="plain">
+      <li>Irish Planning Applications, Department of Housing, Local Government and Heritage. Licence CC BY 4.0.</li>
+      <li>Strategic Housing Development applications, An Bord Pleanála / An Coimisiún Pleanála.</li>
+      <li>Typeface Mona Sans, SIL Open Font License.</li>
+    </ul>
+
+    <h2>Words used in the app</h2>
+    <dl class="glossary" id="glossary"></dl>
+  </div>
+</section>
+
+<div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<nav class="mobile-nav glass" aria-label="Sections">
+  <button data-jump="sites">Sites</button>
+  <button data-jump="main" aria-current="true">Analysis</button>
+  <button data-jump="terms">Deal terms</button>
+</nav>
+
+<script type="importmap">{"imports": {"three": "/static/vendor/three.min.js"}}</script>
+<script src="/static/app.js" defer></script>
+<script type="module" src="/static/atlas.js"></script>
+</body>
+</html>
