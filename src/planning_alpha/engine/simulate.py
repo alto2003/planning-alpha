@@ -1,6 +1,7 @@
 """Phase 5: Monte Carlo over planning outcome, decision timing and exit price, with choices.
 
-Each path: the planning decision arrives at a random month (from the timing model), is
+Each path: the application is lodged at `filing_month` (default: when design spend ends), the
+final decision arrives a random number of months later (from the timing model), it is
 approved with the model's probability, and the exit price carries market noise. On refusal
 the investor can sell, appeal or redesign; the flexible policy picks whichever has the higher
 expected value at that moment, the fixed policy always sells. Value of flexibility is the
@@ -48,6 +49,13 @@ class SimInputs(BaseModel):
     exit_vol: float = Field(default=0.15, ge=0, le=1, description="Annual volatility of exit")
     paths: int = Field(default=10_000, ge=100, le=50_000)
     seed: int = 42
+    filing_month: int | None = Field(
+        default=None,
+        ge=0,
+        le=60,
+        description="Month the planning application is lodged (0 = already lodged). "
+        "Default: end of the design spend.",
+    )
     max_months: int = Field(default=120, ge=24, le=180)
     options: OptionTerms = Field(default_factory=OptionTerms)
     hurdle: float = Field(default=0.15, ge=0, le=1, description="Annual rate for option choices")
@@ -134,6 +142,7 @@ class SimResult:
     action: np.ndarray  # 0 approved, 1 sold after refusal, 2 appealed, 3 redesigned
     decision_month: np.ndarray
     approved_final: np.ndarray
+    sale_month: np.ndarray
     summary: dict[str, Any] = field(default_factory=dict)
 
 
@@ -185,10 +194,8 @@ def _choose(inputs: SimInputs, month: int) -> int:
     return best
 
 
-def simulate(
-    inputs: SimInputs, policy: Literal["flexible", "fixed"] = "flexible", price: float | None = None
-) -> SimResult:
-    deal = inputs.deal if price is None else inputs.deal.with_price(price)
+def simulate(inputs: SimInputs, policy: Literal["flexible", "fixed"] = "flexible") -> SimResult:
+    deal = inputs.deal
     o = inputs.options
     n, horizon = inputs.paths, inputs.max_months
     rng = np.random.default_rng(inputs.seed)
@@ -196,7 +203,8 @@ def simulate(
     z = rng.standard_normal(n)
 
     cdf = np.asarray(inputs.decision_cdf, dtype=float)
-    t_dec = _decision_months(cdf, u_time)
+    filing = inputs.filing_month if inputs.filing_month is not None else deal.planning_spend_end
+    t_dec = filing + _decision_months(cdf, u_time)
     approved = u_ok < inputs.p_approval
     action = np.where(approved, 0, 1)
     if policy == "flexible":
@@ -270,7 +278,7 @@ def simulate(
     out_ = np.maximum(cf, 0).sum(axis=1)
     in_ = np.maximum(-cf, 0).sum(axis=1)
     multiple = np.divide(out_, in_, out=np.zeros(n), where=in_ > 0)
-    return SimResult(cf, irr_a, multiple, action, t_dec, final_ok)
+    return SimResult(cf, irr_a, multiple, action, t_dec, final_ok, sale)
 
 
 def _expected_irr(cf: np.ndarray) -> float | None:
@@ -305,6 +313,10 @@ def run(inputs: SimInputs, terms: WaterfallTerms | None = None) -> dict[str, Any
         "expected_irr": _expected_irr(flex.cf),
         "irr_percentiles": pct,
         "mean_multiple": round(float(flex.multiple.mean()), 4),
+        "multiple_percentiles": {
+            f"p{q}": round(float(np.percentile(flex.multiple, q)), 4) for q in (5, 25, 50, 75, 95)
+        },
+        "mean_sale_month": round(float(flex.sale_month.mean()), 1),
         "chance_of_loss": round(float((flex.multiple < 1).mean()), 4),
         "chance_below_hurdle": round(float((np.nan_to_num(irr, nan=-1) < inputs.hurdle).mean()), 4),
         "mean_decision_month": round(float(flex.decision_month.mean()), 2),
@@ -333,11 +345,21 @@ def run(inputs: SimInputs, terms: WaterfallTerms | None = None) -> dict[str, Any
     return summary
 
 
-def max_price_simulated(inputs: SimInputs, target: float, tol: float = 5_000) -> float | None:
-    """Highest price whose IRR of expected (mean) cash flows meets the target."""
+def priced(deal: DealInputs, price: float, scale_costs: bool = True) -> DealInputs:
+    """Same deal at another price; stamp duty and fees keep their share of price if asked."""
+    costs = deal.acquisition_costs * price / deal.price if scale_costs else deal.acquisition_costs
+    return deal.model_copy(update={"price": price, "acquisition_costs": costs})
+
+
+def max_price_simulated(
+    inputs: SimInputs, target: float, tol: float = 5_000, scale_costs: bool = True
+) -> float | None:
+    """Highest price whose IRR of expected (mean) cash flows meets the target. Same random
+    draws at every price, so the search is smooth."""
 
     def ok(p: float) -> bool:
-        v = _expected_irr(simulate(inputs, "flexible", price=p).cf)
+        trial = inputs.model_copy(update={"deal": priced(inputs.deal, p, scale_costs)})
+        v = _expected_irr(simulate(trial, "flexible").cf)
         return v is not None and v >= target
 
     lo, hi = inputs.deal.price * 0.05, inputs.deal.price * 5
@@ -349,6 +371,18 @@ def max_price_simulated(inputs: SimInputs, target: float, tol: float = 5_000) ->
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if ok(mid) else (lo, mid)
     return lo
+
+
+def conditional_cdf(cdf: list[float], elapsed_months: float) -> list[float]:
+    """Decision curve for an application already waiting `elapsed_months`: P(decided within m
+    more months | not decided yet). Falls back to the plain curve when the wait is off the
+    curve's end."""
+    arr = np.asarray(cdf, dtype=float)
+    e = round(elapsed_months)
+    if e <= 0 or e >= len(arr) - 1 or arr[e] > 0.95:
+        return [float(v) for v in arr]
+    later = arr[np.minimum(np.arange(len(arr)) + e, len(arr) - 1)]
+    return [float(v) for v in np.clip((later - arr[e]) / (1 - arr[e]), 0, 1)]
 
 
 def step_cdf(month: int, length: int = 61) -> list[float]:

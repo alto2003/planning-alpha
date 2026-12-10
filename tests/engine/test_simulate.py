@@ -14,8 +14,10 @@ from planning_alpha.engine.irr import irr
 from planning_alpha.engine.simulate import (
     OptionTerms,
     SimInputs,
+    conditional_cdf,
     irr_many,
     max_price_simulated,
+    priced,
     run,
     simulate,
     step_cdf,
@@ -42,8 +44,9 @@ def _inputs(**kw: object) -> SimInputs:
 
 @pytest.mark.parametrize(("p", "value"), [(1.0, 15e6), (0.0, 7.5e6)])
 def test_golden_matches_deterministic_engine(p: float, value: float) -> None:
+    # Lodged at month 12 (end of design spend), decided 12 months later, sold at month 30.
     si = _inputs(
-        p_approval=p, decision_cdf=step_cdf(24), exit_vol=0.0, paths=100, options=NO_OPTIONS
+        p_approval=p, decision_cdf=step_cdf(12), exit_vol=0.0, paths=100, options=NO_OPTIONS
     )
     sim = simulate(si)
     det = run_deal(MONTHLY, value)
@@ -51,6 +54,29 @@ def test_golden_matches_deterministic_engine(p: float, value: float) -> None:
     np.testing.assert_allclose(sim.cf[:, :n], np.tile(det.equity_cf, (100, 1)), atol=1e-6)
     assert np.abs(sim.cf[:, n:]).max() == 0
     assert sim.irr_annual[0] == pytest.approx(det.irr_annual, abs=1e-9)
+
+
+def test_already_lodged_application_starts_the_clock_at_zero() -> None:
+    si = _inputs(
+        p_approval=1.0,
+        decision_cdf=step_cdf(24),
+        exit_vol=0.0,
+        paths=100,
+        options=NO_OPTIONS,
+        filing_month=0,
+    )
+    det = run_deal(MONTHLY, 15e6)
+    np.testing.assert_allclose(simulate(si).cf[0, : len(det.equity_cf)], det.equity_cf, atol=1e-6)
+
+
+def test_conditional_curve_for_a_waiting_application() -> None:
+    base = list(np.clip(1 - np.exp(-np.arange(61) / 9.0), 0, 1))
+    later = conditional_cdf(base, 6)
+    assert later[0] == 0
+    # Memoryless curve: waiting does not change the odds of the next 12 months.
+    assert later[12] == pytest.approx(base[12], abs=1e-9)
+    assert conditional_cdf(base, 0) == base
+    assert conditional_cdf(base, 200) == base
 
 
 def test_vectorised_waterfall_matches_scalar() -> None:
@@ -113,8 +139,8 @@ def test_simulated_max_price_hits_the_target() -> None:
     si = _inputs(paths=1500)
     price = max_price_simulated(si, 0.15)
     assert price is not None
-    assert run(si.model_copy(update={"deal": MONTHLY.with_price(price)}))["expected_irr"] >= 0.15
-    above = MONTHLY.with_price(price * 1.05)
+    assert run(si.model_copy(update={"deal": priced(MONTHLY, price)}))["expected_irr"] >= 0.15
+    above = priced(MONTHLY, price * 1.05)
     assert run(si.model_copy(update={"deal": above}))["expected_irr"] < 0.15
 
 

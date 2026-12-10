@@ -1,0 +1,240 @@
+"""The underwriting answer in one place, shared by the API, the web page and the IC memo."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from pydantic import BaseModel, Field, model_validator
+
+from planning_alpha.api.labels import FEATURE_LABELS, eur, mult, pct
+from planning_alpha.api.state import AppState
+from planning_alpha.engine.deal import (
+    DealInputs,
+    Scenario,
+    max_price,
+    probability_weighted,
+    run_deal,
+)
+from planning_alpha.engine.simulate import (
+    OptionTerms,
+    SimInputs,
+    conditional_cdf,
+    max_price_simulated,
+    run,
+)
+from planning_alpha.engine.waterfall import WaterfallTerms, run_waterfall
+from planning_alpha.examples import MONTHLY
+
+
+class DealRequest(BaseModel):
+    deal: DealInputs = Field(default_factory=lambda: MONTHLY.model_copy())
+    site_id: str | None = Field(default=None, max_length=200)
+    council: str | None = Field(default=None, max_length=100)
+    p_approval: float | None = Field(
+        default=None, ge=0, le=1, description="Leave empty to use the model's odds"
+    )
+    value_approved: float = Field(default=15_000_000, gt=0, le=5e9)
+    value_refused: float = Field(default=7_500_000, ge=0, le=5e9)
+    target_irr: float = Field(default=0.15, ge=0, le=1)
+    waterfall: WaterfallTerms = Field(default_factory=WaterfallTerms)
+    exit_vol: float = Field(default=0.15, ge=0, le=1)
+    paths: int = Field(default=5_000, ge=500, le=20_000)
+    seed: int = Field(default=42, ge=0, le=2**31)
+    options: OptionTerms = Field(default_factory=OptionTerms)
+
+    @model_validator(mode="after")
+    def _monthly(self) -> DealRequest:
+        if self.deal.periods_per_year != 12:
+            raise ValueError("the app works in months: set periods_per_year to 12")
+        if self.deal.price > 5e9:
+            raise ValueError("price above €5bn: check the units")
+        return self
+
+
+def _site_block(state: AppState, req: DealRequest) -> dict[str, Any]:
+    if req.site_id:
+        site = state.site(req.site_id)
+        if site is None:
+            raise KeyError(req.site_id)
+        cdf = state.decision_cdf(req.site_id)
+        lodged = site["final_outcome"] == "pending"
+        if lodged:
+            snapshot = pd.Timestamp(state.manifest["snapshot"])
+            waited = (snapshot - pd.Timestamp(site["received"])).days / 30.4375
+            cdf = conditional_cdf(cdf, waited)
+        row = state.features.loc[[req.site_id]]
+        drivers = [
+            {**d, "label": FEATURE_LABELS.get(d["feature"], d["feature"])}
+            for d in state.approval.explain(row, top=5)
+        ]
+        model_p = float(site["p_approval"])
+        info: dict[str, Any] = {
+            "app_id": req.site_id,
+            "council": site["council"],
+            "description": str(site["description"])[:400],
+            "units": int(site["units"]),
+            "received": str(pd.Timestamp(site["received"]).date()),
+            "status": site["final_outcome"],
+            "already_lodged": bool(lodged),
+            "drivers": drivers,
+        }
+    else:
+        cdf = state.council_cdf(req.council)
+        rows = (
+            state.scores
+            if not req.council
+            else state.scores[state.scores["council"] == req.council]
+        )
+        model_p = float(rows["p_approval"].mean()) if len(rows) else 0.6
+        info = {
+            "app_id": None,
+            "council": req.council or "All councils",
+            "drivers": [],
+            "already_lodged": False,
+        }
+    p = req.p_approval if req.p_approval is not None else model_p
+    arr = np.asarray(cdf)
+    median = int((arr >= 0.5).argmax()) if arr[-1] >= 0.5 else None
+    info.update(
+        {
+            "p_approval": round(p, 4),
+            "p_approval_model": round(model_p, 4),
+            "odds_source": "your input" if req.p_approval is not None else "model",
+            "decision_cdf": [round(float(v), 4) for v in cdf],
+            "p_decided_12m": round(float(arr[min(12, len(arr) - 1)]), 4),
+            "p_decided_24m": round(float(arr[min(24, len(arr) - 1)]), 4),
+            "median_decision_months": median,
+        }
+    )
+    return info
+
+
+def _case(result: Any) -> dict[str, Any]:
+    return {
+        "equity_in": round(result.equity_in, 0),
+        "equity_out": round(result.equity_out, 0),
+        "profit": round(result.equity_out - result.equity_in, 0),
+        "multiple": round(result.multiple, 4),
+        "irr": None if result.irr_annual is None else round(result.irr_annual, 4),
+    }
+
+
+def underwrite(state: AppState, req: DealRequest) -> dict[str, Any]:
+    planning = _site_block(state, req)
+    p = planning["p_approval"]
+    scenarios = [
+        Scenario(name="approval", probability=p, sale_price=req.value_approved),
+        Scenario(name="refusal", probability=1 - p, sale_price=req.value_refused),
+    ]
+    approved = run_deal(req.deal, req.value_approved)
+    refused = run_deal(req.deal, req.value_refused)
+    weighted = probability_weighted(req.deal, scenarios)
+    bid = max_price(req.deal, scenarios, req.target_irr, tol=1_000)
+    wf = run_waterfall(
+        approved.ledger["equity_in"], approved.ledger["equity_out"], req.waterfall, 12
+    )
+    delays = {
+        f"{m}m": _round(run_deal(req.deal.delayed(m), req.value_approved).irr_annual)
+        for m in (6, 12)
+    }
+    out: dict[str, Any] = {
+        "planning": planning,
+        "deal": {
+            "price": req.deal.price,
+            "total_cost": round(req.deal.total_cost, 0),
+            "debt": round(req.deal.debt, 0),
+            "loan_to_cost": round(req.deal.ltc, 4),
+            "hold_months": req.deal.hold_periods,
+        },
+        "cases": {
+            "approval": _case(approved),
+            "refusal": _case(refused),
+            "weighted": {
+                **_case(weighted),
+                "chance_of_loss": round(weighted.chance_of_loss, 4),
+            },
+        },
+        "approval_irr_if_delayed": delays,
+        "max_bid": None if bid is None else round(bid, -3),
+        "target_irr": req.target_irr,
+        "lp_gp_if_approved": {
+            "lp_irr": _round(wf.lp_irr_annual),
+            "lp_multiple": round(wf.lp_multiple, 4),
+            "gp_promote": round(wf.gp_promote, 0),
+        },
+    }
+    out["headline"] = _headline(out)
+    return out
+
+
+def simulate_deal(state: AppState, req: DealRequest, with_bid: bool = True) -> dict[str, Any]:
+    base = underwrite(state, req)
+    planning = base["planning"]
+    si = SimInputs(
+        deal=req.deal,
+        p_approval=planning["p_approval"],
+        decision_cdf=planning["decision_cdf"],
+        value_approved=req.value_approved,
+        value_refused=req.value_refused,
+        exit_vol=req.exit_vol,
+        paths=req.paths,
+        seed=req.seed,
+        options=req.options,
+        hurdle=req.target_irr,
+        filing_month=0 if planning["already_lodged"] else None,
+    )
+    sim = run(si, req.waterfall)
+    if with_bid:
+        fast = si.model_copy(update={"paths": min(req.paths, 3_000)})
+        bid = max_price_simulated(fast, req.target_irr, tol=10_000)
+        sim["max_bid"] = None if bid is None else round(bid, -3)
+    base["simulation"] = sim
+    base["headline"] = _headline(base)
+    return base
+
+
+def _round(v: float | None) -> float | None:
+    return None if v is None else round(v, 4)
+
+
+def _headline(out: dict[str, Any]) -> list[str]:
+    pl, cases = out["planning"], out["cases"]
+    lines = [
+        f"Approval odds {pct(pl['p_approval'], 0)} ({pl['odds_source']}); "
+        f"{pct(pl['p_decided_12m'], 0)} chance of a final decision within 12 months.",
+        f"If approved: {mult(cases['approval']['multiple'])}, IRR {pct(cases['approval']['irr'])}."
+        f" If refused: {mult(cases['refusal']['multiple'])}, "
+        f"IRR {pct(cases['refusal']['irr'])}.",
+        f"Odds-weighted: {mult(cases['weighted']['multiple'])}, "
+        f"IRR {pct(cases['weighted']['irr'])}.",
+    ]
+    if out["max_bid"] is None:
+        lines.append(f"No price meets the {pct(out['target_irr'], 0)} target at these odds.")
+    else:
+        verdict = "below" if out["max_bid"] < out["deal"]["price"] else "above"
+        lines.append(
+            f"Max bid for {pct(out['target_irr'], 0)}: {eur(out['max_bid'])}, "
+            f"{verdict} the {eur(out['deal']['price'])} asking price."
+        )
+    sim = out.get("simulation")
+    if sim:
+        mults = sim["multiple_percentiles"]
+        lines.append(
+            f"Across {sim['paths']:,} simulated outcomes: expected IRR "
+            f"{pct(sim['expected_irr'])}; multiple {mult(mults['p5'])} in a bad case (P5), "
+            f"{mult(mults['p50'])} in the middle, {mult(mults['p95'])} in a good case (P95); "
+            f"chance of loss {pct(sim['chance_of_loss'], 0)}."
+        )
+        lines.append(
+            f"The simulation sells soon after the decision, on average at month "
+            f"{sim['mean_sale_month']:.0f} (fixed plan: month {out['deal']['hold_months']}), "
+            f"so its annual IRRs differ from the fixed view."
+        )
+        if sim["value_of_flexibility_eur"] > 0:
+            lines.append(
+                f"Being able to appeal or redesign after a refusal is worth "
+                f"{eur(sim['value_of_flexibility_eur'])} today."
+            )
+    return lines

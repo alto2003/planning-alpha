@@ -92,7 +92,9 @@ PLANNING_RAW = pa.DataFrameSchema(
             "float64", pa.Check.in_range(*ITM_Y, raise_warning=True), nullable=True
         ),
         "Decision": pa.Column("string", nullable=True),
-        "NumResidentialUnits": pa.Column("Int64", pa.Check.ge(0), nullable=True),
+        "NumResidentialUnits": pa.Column(
+            "Int64", pa.Check.ge(0, raise_warning=True), nullable=True
+        ),  # council typos (e.g. -21) warn; best_units treats them as blank
         "FloorArea": pa.Column("float64", nullable=True),
         "AreaofSite": pa.Column("float64", nullable=True),
         "ReceivedDate": _date(),

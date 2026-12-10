@@ -49,6 +49,13 @@ def test_personal_column_fails(tmp_path: Path) -> None:
         validate("planning", df)
 
 
+def test_negative_unit_typo_warns_but_passes(tmp_path: Path) -> None:
+    df = pd.read_parquet(_snapshot(tmp_path))
+    df.loc[0, "NumResidentialUnits"] = -21
+    with pytest.warns(UserWarning, match="greater_than_or_equal_to"):
+        assert len(validate("planning", df)) == 6
+
+
 def test_unknown_council_fails(tmp_path: Path) -> None:
     df = pd.read_parquet(_snapshot(tmp_path))
     df.loc[0, "PlanningAuthority"] = "Atlantis County Council"
