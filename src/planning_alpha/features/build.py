@@ -76,6 +76,26 @@ class FeatureBuild:
     card: dict[str, Any]
 
 
+# The register uses several names for some councils (old areas, hyphens, merged authorities).
+COUNCIL_ALIASES = {
+    "Dublin City Council North": "Dublin City Council",
+    "Dublin City Council South": "Dublin City Council",
+    "Dun Laoghaire-Rathdown County Council": "Dun Laoghaire Rathdown County Council",
+    "Dún Laoghaire-Rathdown County Council": "Dun Laoghaire Rathdown County Council",
+    "Limerick County Council": "Limerick City and County Council",
+    "Limerick City Council": "Limerick City and County Council",
+    "Waterford County Council": "Waterford City and County Council",
+    "Waterford City Council": "Waterford City and County Council",
+    "North Tipperary County Council": "Tipperary County Council",
+    "South Tipperary County Council": "Tipperary County Council",
+}
+
+
+def canonical_council(names: pd.Series) -> pd.Series:
+    clean = names.astype("string").str.strip()
+    return clean.replace(COUNCIL_ALIASES).astype(str)
+
+
 def _coord(df: pd.DataFrame, attr: str, geom: str) -> pd.Series:
     """Attribute coordinate when filled, else the point geometry (both ITM metres)."""
     a = pd.to_numeric(df[attr], errors="coerce").astype("float64") if attr in df else None
@@ -102,7 +122,7 @@ def _planning_rows(df: pd.DataFrame) -> pd.DataFrame:
                 df["PlanningAuthority"].astype(str) + "/" + df["ApplicationNumber"].astype(str)
             ),
             "source": "council",
-            "council": df["PlanningAuthority"].astype(str),
+            "council": canonical_council(df["PlanningAuthority"]),
             "description": df["DevelopmentDescription"].astype("string"),
             "x": _coord(df, "ITMEasting", "itm_x"),
             "y": _coord(df, "ITMNorthing", "itm_y"),
@@ -128,7 +148,7 @@ def _shd_rows(df: pd.DataFrame) -> pd.DataFrame:
         {
             "app_id": "SHD/" + df["ABPCASEID"].astype(str),
             "source": "shd",
-            "council": df["PLANINGATY"].astype(str),
+            "council": canonical_council(df["PLANINGATY"]),
             "description": df["DEVDESC"].astype("string"),
             "x": df["itm_x"].astype("float64"),
             "y": df["itm_y"].astype("float64"),

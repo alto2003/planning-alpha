@@ -178,3 +178,22 @@ def test_coordinates_fall_back_to_point_geometry(planning: pd.DataFrame) -> None
     no_xy = geo.assign(itm_x=np.nan, itm_y=np.nan)
     t2 = build_features(no_xy, None, SNAPSHOT).table  # must not crash without locations
     assert t2["local_refusal_rate_3y"].notna().all()
+
+
+def test_council_name_variants_are_merged() -> None:
+    from planning_alpha.features.build import canonical_council
+
+    names = pd.Series(
+        [
+            "Dublin City Council North",
+            "Dun Laoghaire-Rathdown County Council",
+            "Limerick County Council",
+            " Fingal County Council ",
+        ]
+    )
+    assert canonical_council(names).tolist() == [
+        "Dublin City Council",
+        "Dun Laoghaire Rathdown County Council",
+        "Limerick City and County Council",
+        "Fingal County Council",
+    ]

@@ -43,9 +43,24 @@ function hexToRgb(h) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 function mixRgb(a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; }
+// Colour breaks come from the data: the lowest tenth of odds is full heather, the middle is
+// neutral, the top tenth is full moss. The legend shows the actual numbers.
+let breaks = { lo: 0.4, mid: 0.55, hi: 0.7 };
+function setBreaks() {
+  const ps = map.rows.map((r) => r[5]).sort((a, b) => a - b);
+  const q = (k) => ps[Math.min(ps.length - 1, Math.floor(k * ps.length))];
+  breaks = { lo: q(0.1), mid: q(0.5), hi: q(0.9) };
+  const labels = document.querySelectorAll(".ramp-labels span");
+  if (labels.length === 3) {
+    labels[0].textContent = `${pct(breaks.lo)} or less`;
+    labels[1].textContent = pct(breaks.mid);
+    labels[2].textContent = `${pct(breaks.hi)} or more`;
+  }
+}
 function ramp(p) {
-  if (p <= 0.55) return mixRgb(colors.heather, colors.mid, Math.max(0, Math.min(1, (p - 0.4) / 0.15)));
-  return mixRgb(colors.mid, colors.moss, Math.max(0, Math.min(1, (p - 0.55) / 0.13)));
+  const { lo, mid, hi } = breaks;
+  if (p <= mid) return mixRgb(colors.heather, colors.mid, Math.max(0, Math.min(1, (p - lo) / Math.max(1e-6, mid - lo))));
+  return mixRgb(colors.mid, colors.moss, Math.max(0, Math.min(1, (p - mid) / Math.max(1e-6, hi - mid))));
 }
 const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 function readColors() {
@@ -248,9 +263,13 @@ function drawPeaks() {
   if (reveal < 1) return;
   ctx.font = `600 12.5px "Mona Sans", system-ui, sans-serif`;
   ctx.textAlign = "center";
+  const placed = [];
   for (const p of peaks) {
     const x = sx(p.x), y = curveY(p.j, p.x);
     if (y == null) continue;
+    const w = ctx.measureText(p.label).width + 16;
+    if (placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - y) < 30)) continue;
+    placed.push({ x, y, w });
     ctx.strokeStyle = rgba(colors.ink, 0.45);
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -422,6 +441,7 @@ async function boot() {
   ]);
   outline = o.polygons.map((poly) => poly.map((ring) => ring.map(([x, y]) => [(x - 600000) / 1000, (y - 750000) / 1000])));
   map = m;
+  setBreaks();
   renderStats(m.summary);
   readColors();
   build();
