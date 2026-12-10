@@ -151,7 +151,10 @@ def map_points() -> dict[str, Any]:
     s = state()
     if s.manifest.get("version") in _map_cache:
         return _map_cache[s.manifest["version"]]
-    df = s.scores[s.scores["x"].notna() & s.scores["y"].notna()]
+    # Ireland in ITM metres: drop missing or obviously wrong coordinates (e.g. 0, 0).
+    df = s.scores[
+        s.scores["x"].between(400_000, 800_000) & s.scores["y"].between(500_000, 1_000_000)
+    ]
     councils = sorted(df["council"].unique().tolist())
     cidx = {c: i for i, c in enumerate(councils)}
     rows = []

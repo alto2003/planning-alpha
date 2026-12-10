@@ -58,15 +58,14 @@
 
 <!-- ========================================================= ATLAS -->
 <section class="view atlas" id="view-atlas" role="tabpanel" aria-labelledby="tab-atlas">
-  <div class="atlas-stage" id="atlas-stage" aria-label="3D map of housing schemes in Ireland grouped into city blocks. Use the list in Underwrite for a text view."></div>
+  <div class="atlas-stage" id="atlas-stage" aria-label="Ridgeline map of planned homes across Ireland. Use the list in Underwrite for a text view."></div>
 
   <div class="atlas-intro glass">
     <h1 class="atlas-title">Every housing scheme in Ireland, priced for planning risk.</h1>
-    <p class="atlas-lede">Each tower is a city block of about 1.6 km. Taller means more homes planned there, and the colour shows how likely they are to get planning. Click a tower to see the schemes inside and what the land is worth.</p>
+    <p class="atlas-lede">Each line is a slice across Ireland from west to east. Where homes are planned, the line rises into a ridge; its colour is the chance those homes get planning. Hover to read an area, click to see its schemes.</p>
     <dl class="atlas-stats" id="atlas-stats"></dl>
     <div class="atlas-actions">
       <button class="primary" type="button" id="atlas-start">Underwrite a site</button>
-      <button class="ghost" type="button" id="atlas-dublin">See all of Ireland</button>
     </div>
   </div>
 
@@ -74,7 +73,7 @@
     <p class="ramp-title">Chance of planning</p>
     <div class="ramp"><span class="ramp-bar"></span></div>
     <div class="ramp-labels"><span>35% or less</span><span>55%</span><span>75% or more</span></div>
-    <p class="ramp-note"><svg viewBox="0 0 12 20"><path d="M3 18V6M9 18V2"/></svg>Taller tower, more homes</p>
+    <p class="ramp-note"><svg viewBox="0 0 24 14"><path d="M1 12h5l3-7 3 4 3-8 3 11h5"/></svg>Higher ridge, more homes planned</p>
   </div>
 
   <div class="atlas-controls glass">
@@ -82,7 +81,7 @@
       <button type="button" role="radio" aria-checked="true" data-atlas-filter="all">All schemes</button>
       <button type="button" role="radio" aria-checked="false" data-atlas-filter="pending">Waiting for a decision</button>
     </div>
-    <p class="atlas-hint">Drag to turn, scroll or pinch to zoom</p>
+    <p class="atlas-hint">Hover a ridge to read it, click for schemes</p>
   </div>
 
   <aside class="atlas-card glass" id="atlas-card" hidden aria-live="polite">
@@ -303,7 +302,6 @@
   <button data-jump="terms">Deal terms</button>
 </nav>
 
-<script type="importmap">{"imports": {"three": "/static/vendor/three.min.js"}}</script>
 <script src="/static/app.js" defer></script>
 <script type="module" src="/static/atlas.js"></script>
 </body>

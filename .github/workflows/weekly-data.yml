@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # publishes the built models to the "artifacts" branch
   issues: write
 
 jobs:
@@ -35,6 +35,22 @@ jobs:
       - name: Dublin profile and decision review file
         run: pa profile --root data/raw --out data/reports
 
+      - name: Build features, models, site scores and backtest
+        run: pa build --root data/raw --out artifacts
+
+      # The app serves from these files. They hold no personal data (applicant fields are
+      # never downloaded) and are small, so they live on their own branch, replaced each week.
+      - name: Publish the "artifacts" branch
+        run: |
+          cp data/reports/*.json artifacts/ 2>/dev/null || true
+          cd artifacts
+          git init -q -b artifacts
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Models and site scores from run ${{ github.run_id }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" artifacts:artifacts
+
       # Long-term storage. Runs only once the GCS secrets are set (see docs/runbook.md).
       - name: Authenticate to Google Cloud
         if: env.GCS_BUCKET != ''
@@ -57,6 +73,7 @@ jobs:
           path: |
             data/raw
             data/reports
+            artifacts
           retention-days: 90
 
       - name: Open an issue if the job failed
