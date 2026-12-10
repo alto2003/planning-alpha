@@ -145,7 +145,8 @@ function layout() {
   canvas.style.height = `${h}px`;
   const narrow = w < 920;
   const left = narrow ? 16 : Math.min(520, w * 0.36);
-  const top = narrow ? 300 : 110;
+  const intro = document.querySelector(".atlas-intro");
+  const top = narrow && intro ? intro.offsetTop + intro.offsetHeight + 56 : 110;
   const right = narrow ? 16 : 56;
   const bottom = narrow ? 90 : 40;
   const rw = w - left - right, rh = h - top - bottom;
