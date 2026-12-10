@@ -58,15 +58,15 @@
 
 <!-- ========================================================= ATLAS -->
 <section class="view atlas" id="view-atlas" role="tabpanel" aria-labelledby="tab-atlas">
-  <div class="atlas-stage" id="atlas-stage" aria-label="3D map of housing schemes in Ireland. Use the list in Underwrite for a text view."></div>
+  <div class="atlas-stage" id="atlas-stage" aria-label="3D map of housing schemes in Ireland grouped into city blocks. Use the list in Underwrite for a text view."></div>
 
   <div class="atlas-intro glass">
     <h1 class="atlas-title">Every housing scheme in Ireland, priced for planning risk.</h1>
-    <p class="atlas-lede">Each column is a scheme of ten or more homes. Taller means more homes; the colour is the chance it gets planning. Click a column to see what the land is worth.</p>
+    <p class="atlas-lede">Each tower is a city block of about 1.6 km. Taller means more homes planned there, and the colour shows how likely they are to get planning. Click a tower to see the schemes inside and what the land is worth.</p>
     <dl class="atlas-stats" id="atlas-stats"></dl>
     <div class="atlas-actions">
       <button class="primary" type="button" id="atlas-start">Underwrite a site</button>
-      <button class="ghost" type="button" id="atlas-dublin">Fly to Dublin</button>
+      <button class="ghost" type="button" id="atlas-dublin">See all of Ireland</button>
     </div>
   </div>
 
@@ -74,7 +74,7 @@
     <p class="ramp-title">Chance of planning</p>
     <div class="ramp"><span class="ramp-bar"></span></div>
     <div class="ramp-labels"><span>35% or less</span><span>55%</span><span>75% or more</span></div>
-    <p class="ramp-note"><svg viewBox="0 0 12 20"><path d="M3 18V6M9 18V2"/></svg>Taller column, more homes</p>
+    <p class="ramp-note"><svg viewBox="0 0 12 20"><path d="M3 18V6M9 18V2"/></svg>Taller tower, more homes</p>
   </div>
 
   <div class="atlas-controls glass">
@@ -99,7 +99,9 @@
       </div>
     </div>
     <dl class="ac-facts" id="ac-facts"></dl>
-    <button class="primary" type="button" id="ac-go">Underwrite this site</button>
+    <p class="ac-list-title">Schemes in this block</p>
+    <ol class="ac-list" id="ac-list"></ol>
+    <button class="primary" type="button" id="ac-go">Underwrite the largest scheme</button>
   </aside>
 
   <p class="atlas-fallback" id="atlas-fallback" hidden>This browser can't draw the 3D map. Everything else works: open Underwrite to pick a site from the list.</p>
