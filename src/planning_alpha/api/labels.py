@@ -122,9 +122,10 @@ def pct(v: float | None, digits: int = 1) -> str:
 def eur(v: float | None) -> str:
     if v is None:
         return "n/a"
+    sign = "−" if v < 0 else ""
     if abs(v) >= 1e6:
-        return f"€{v / 1e6:,.2f}m"
-    return f"€{v:,.0f}"
+        return f"{sign}€{abs(v) / 1e6:,.2f}m"
+    return f"{sign}€{abs(v):,.0f}"
 
 
 def mult(v: float | None) -> str:

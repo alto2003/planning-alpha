@@ -208,3 +208,18 @@ def test_site_facts_in_words() -> None:
         {"zone_group": "unknown", "zone_gzt": pd.NA, "flood_zone": pd.NA, "on_rzlt": np.nan}
     )
     assert site_facts(blank) == []
+
+
+def test_euros_put_the_sign_first() -> None:
+    from planning_alpha.api.labels import eur
+
+    assert eur(-2_780_000) == "−€2.78m"
+    assert eur(-5_000) == "−€5,000"
+    assert eur(8_000_000) == "€8.00m"
+
+
+def test_unknown_council_is_refused_not_priced(client: TestClient) -> None:
+    r = client.post("/v1/underwrite", json={"council": "Atlantis County Council"})
+    assert r.status_code == 404
+    assert "No council called" in r.json()["detail"]
+    assert client.post("/v1/report", json={"council": "Atlantis County Council"}).status_code == 404

@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from planning_alpha import __version__
-from planning_alpha.api.analysis import DealRequest, simulate_deal, underwrite
+from planning_alpha.api.analysis import DealRequest, UnknownCouncilError, simulate_deal, underwrite
 from planning_alpha.api.labels import FEATURE_LABELS, GLOSSARY
 from planning_alpha.api.memo import build_memo
 from planning_alpha.api.state import AppState, load_state
@@ -279,6 +279,10 @@ def site_detail(app_id: str) -> dict[str, Any]:
 def _run(fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
     try:
         return fn()
+    except UnknownCouncilError as exc:
+        raise HTTPException(
+            404, f"No council called {exc.args[0]!r}. Use a name from /v1/meta."
+        ) from exc
     except KeyError as exc:
         raise HTTPException(404, f"No scheme with id {exc.args[0]!r}.") from exc
 

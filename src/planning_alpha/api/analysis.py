@@ -58,6 +58,10 @@ class DealRequest(BaseModel):
         return self
 
 
+class UnknownCouncilError(KeyError):
+    """A council name that is not in the data: never price it on made-up odds."""
+
+
 def _site_block(state: AppState, req: DealRequest) -> dict[str, Any]:
     if req.site_id:
         site = state.site(req.site_id)
@@ -94,6 +98,8 @@ def _site_block(state: AppState, req: DealRequest) -> dict[str, Any]:
             "p_filing": round(float(site.get("p_filing", site["p_approval"])), 4),
         }
     else:
+        if req.council and not (state.scores["council"] == req.council).any():
+            raise UnknownCouncilError(req.council)
         cdf = state.council_cdf(req.council)
         rows = (
             state.scores
