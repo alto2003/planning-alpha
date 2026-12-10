@@ -69,11 +69,16 @@ def _site_block(state: AppState, req: DealRequest) -> dict[str, Any]:
             snapshot = pd.Timestamp(state.manifest["snapshot"])
             waited = (snapshot - pd.Timestamp(site["received"])).days / 30.4375
             cdf = conditional_cdf(cdf, waited)
-        row = state.features.loc[[req.site_id]]
-        drivers = [
-            {**d, "label": FEATURE_LABELS.get(d["feature"], d["feature"])}
-            for d in state.approval.explain(row, top=5)
-        ]
+        drivers = state.driver_cache.get(req.site_id)
+        if drivers is None:
+            row = state.features.loc[[req.site_id]]
+            drivers = [
+                {**d, "label": FEATURE_LABELS.get(d["feature"], d["feature"])}
+                for d in state.approval.explain(row, top=5)
+            ]
+            if len(state.driver_cache) > 20_000:
+                state.driver_cache.clear()
+            state.driver_cache[req.site_id] = drivers
         model_p = float(site["p_approval"])
         info: dict[str, Any] = {
             "app_id": req.site_id,

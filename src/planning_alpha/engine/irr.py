@@ -14,6 +14,7 @@ from datetime import date
 
 import numpy as np
 from numpy.typing import ArrayLike
+from scipy.optimize import brentq
 
 _GRID = np.linspace(math.log(0.01), math.log(11.0), 6001)  # periodic rate from -99% to +1000%
 
@@ -36,27 +37,26 @@ def _roots(cf: np.ndarray, t: np.ndarray) -> list[float]:
     growth = np.exp(_GRID)  # 1 + r
     with np.errstate(over="ignore", invalid="ignore"):
         vals = (cf[None, :] / growth[:, None] ** t[None, :]).sum(axis=1)
-    roots: list[float] = []
-    for i in range(len(_GRID) - 1):
-        a, b = vals[i], vals[i + 1]
-        if not (np.isfinite(a) and np.isfinite(b)):
-            continue
-        if a == 0:
-            roots.append(float(growth[i] - 1))
-        elif a * b < 0:
-            lo, hi = growth[i] - 1, growth[i + 1] - 1
-            f_lo = a
-            for _ in range(200):  # bisection: slow but certain
-                mid = (lo + hi) / 2
-                f_mid = npv(mid, cf, t)
-                if f_mid == 0 or hi - lo < 1e-15:
-                    break
-                if (f_mid > 0) == (f_lo > 0):
-                    lo, f_lo = mid, f_mid
-                else:
-                    hi = mid
-            roots.append(float((lo + hi) / 2))
-    return roots
+    a, b = vals[:-1], vals[1:]
+    finite = np.isfinite(a) & np.isfinite(b)
+    exact = np.flatnonzero(finite & (a == 0))
+    change = np.flatnonzero(finite & (a * b < 0))
+    roots = [float(growth[i] - 1) for i in exact]
+    for i in change:
+        # Brent's method inside the bracketing grid cell: exact to machine precision.
+        roots.append(
+            float(
+                brentq(
+                    lambda r: npv(r, cf, t),
+                    growth[i] - 1,
+                    growth[i + 1] - 1,
+                    xtol=1e-15,
+                    rtol=4 * np.finfo(float).eps,
+                    maxiter=200,
+                )
+            )
+        )
+    return sorted(roots)
 
 
 def _solve(cf: np.ndarray, t: np.ndarray) -> IRRResult:

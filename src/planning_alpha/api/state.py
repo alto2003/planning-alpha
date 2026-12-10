@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,7 @@ class AppState:
     timing: TimingModel
     approval_card: dict[str, Any]
     timing_card: dict[str, Any]
+    driver_cache: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
     @property
     def synthetic(self) -> bool:

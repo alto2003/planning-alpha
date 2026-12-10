@@ -106,22 +106,24 @@ class ApprovalModel:
 
     def explain(self, row: pd.DataFrame, top: int = 5) -> list[dict[str, Any]]:
         """What moves this site's probability: set each feature to the typical value and see
-        how far the probability shifts. Works the same for both model types."""
-        base = float(self.predict(row)[0])
-        effects: list[dict[str, Any]] = []
-        for f in APPROVAL_FEATURES_NUM:
-            if f not in self.medians:
-                continue
-            alt = row.copy()
-            alt[f] = self.medians[f]
-            effects.append(
-                {
-                    "feature": f,
-                    "value": _num(row[f].iloc[0]),
-                    "typical": self.medians[f],
-                    "effect": round(base - float(self.predict(alt)[0]), 4),
-                }
-            )
+        how far the probability shifts. Works the same for both model types. One batched
+        prediction for the site and all its what-ifs."""
+        feats = [f for f in APPROVAL_FEATURES_NUM if f in self.medians]
+        batch = pd.concat([row] * (len(feats) + 1), ignore_index=True)
+        batch[feats] = batch[feats].astype("float64")
+        for k, f in enumerate(feats, start=1):
+            batch.loc[k, f] = self.medians[f]
+        p = self.predict(batch)
+        base = float(p[0])
+        effects: list[dict[str, Any]] = [
+            {
+                "feature": f,
+                "value": _num(row[f].iloc[0]),
+                "typical": self.medians[f],
+                "effect": round(base - float(p[k]), 4),
+            }
+            for k, f in enumerate(feats, start=1)
+        ]
         effects.sort(key=lambda e: abs(float(e["effect"])), reverse=True)
         return effects[:top]
 
