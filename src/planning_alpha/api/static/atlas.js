@@ -268,7 +268,7 @@ function drawPeaks() {
     const x = sx(p.x), y = curveY(p.j, p.x);
     if (y == null) continue;
     const w = ctx.measureText(p.label).width + 16;
-    if (placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - y) < 30)) continue;
+    if (placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 12 && Math.abs(q.y - y) < 60)) continue;
     placed.push({ x, y, w });
     ctx.strokeStyle = rgba(colors.ink, 0.45);
     ctx.lineWidth = 1;

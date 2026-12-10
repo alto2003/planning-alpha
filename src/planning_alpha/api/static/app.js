@@ -730,6 +730,7 @@ const GATE_WORDS = {
   horizon_gap_within_5_points: "Share decided by 6, 12 and 18 months within 5 points of reality",
 };
 const MODEL_WORDS = { logistic: "Logistic regression", boosting: "Gradient-boosted trees", text: "Logistic regression that also reads the description" };
+const MODEL_SHORT = { logistic: "Logistic", boosting: "Boosted trees", text: "Text-aware" };
 
 async function loadReport() {
   if (S.reportLoaded) return;
@@ -752,7 +753,7 @@ async function loadReport() {
         ${stat("", "Ranks correctly", auc != null ? fmt.pct(auc, 0) : "n/a", "of approved/refused pairs (AUC)")}
         ${stat("", "Largest miss in any band", fmt.pct(at.max_decile_gap), "predicted vs actual approval")}
         ${stat("", "Applications tested", fmt.int(at.rows), `approval rate ${fmt.pct(at.approval_rate, 0)}`)}
-        ${stat("", "Model chosen", esc(MODEL_WORDS[a.chosen] || a.chosen), "best on the tuning year")}
+        ${stat("", "Model chosen", esc(MODEL_SHORT[a.chosen] || a.chosen), a.chosen === "text" ? "reads the description too; best on the tuning year" : "best on the tuning year")}
       </dl>
       <h3>Predicted odds against what happened</h3>
       <div class="chart" id="chart-calib" role="img" aria-label="Calibration: predicted against actual approval rate"></div>

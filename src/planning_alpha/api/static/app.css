@@ -394,7 +394,8 @@ select:focus, .field input:focus { outline: 0; border-color: var(--gorse); box-s
 .ledger th { font-size: 12.5px; font-weight: 520; color: var(--muted); text-align: right; padding: 0 0 8px 12px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
 .ledger th:first-child, .ledger td:first-child { text-align: left; padding-left: 0; }
 .ledger td { text-align: right; padding: 11px 0 11px 12px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
-.ledger tr:last-child td { border-bottom: 0; font-weight: 600; }
+.ledger tr:last-child td { border-bottom: 0; }
+#returns-table tr:last-child td { font-weight: 600; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
 .swatch.moss { background: var(--moss); }
 .swatch.heather { background: var(--heather); }
@@ -634,4 +635,9 @@ body[data-view="atlas"] .mobile-nav { display: none; }
 @media (max-width: 920px) {
   .atlas-controls .long { display: none; }
   .atlas-controls .short { display: inline; }
+}
+
+/* Display numbers use proportional digits (tabular ones carry a dotted zero); tables keep tabular. */
+.atlas-stats dd, .facts dd, .ledger-strip dd, .hero-number, .calc-out strong, .calc-input input, .ac-big {
+  font-variant-numeric: proportional-nums;
 }
