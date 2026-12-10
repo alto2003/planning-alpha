@@ -3,8 +3,9 @@
 artifacts/
   features/features.parquet, data_card.json
   models/approval/<version>/{model.joblib, card.json}
+  models/approval_live/<version>/{model.joblib, card.json}   knows further-info requests
   models/timing/<version>/{model.joblib, card.json}
-  site_scores.parquet       one row per scheme: odds, timing, explanations
+  site_scores.parquet       one row per scheme: odds (live where known), timing
   backtest.json
   manifest.json             what was built, from which data, when
 """
@@ -45,14 +46,28 @@ SCORE_COLUMNS = [
     "protected",
     "flood_text",
     "tall",
+    "fi_requested",
 ]
 
 
 def score_sites(
-    features: pd.DataFrame, am: approval.ApprovalModel, tm: timing.TimingModel
+    features: pd.DataFrame,
+    am: approval.ApprovalModel,
+    tm: timing.TimingModel,
+    live: approval.ApprovalModel | None = None,
 ) -> pd.DataFrame:
+    """p_approval is the best odds today: the live model for waiting schemes where the
+    council has asked for further information, the at-filing model everywhere else.
+    p_filing keeps the at-filing odds for every scheme."""
     out = features[SCORE_COLUMNS].copy()
-    out["p_approval"] = am.predict(features)
+    out["p_filing"] = am.predict(features)
+    out["p_approval"] = out["p_filing"]
+    out["odds_basis"] = "filing"
+    if live is not None:
+        mask = (features["final_outcome"] == "pending") & features["fi_requested"].astype(bool)
+        if mask.any():
+            out.loc[mask, "p_approval"] = live.predict(features[mask])
+            out.loc[mask, "odds_basis"] = "further_info"
     curves = tm.decision_curve(features)
     for h in (6, 12, 18, 24):
         out[f"p_decided_{h}m"] = curves[:, h]
@@ -87,11 +102,13 @@ def build_all(
     fb = build_features(planning, shd, snapshot, label=label)
     save(fb, out / "features")
     am = approval.train(fb.table, label)
+    live = approval.train(fb.table, label, live=True)
     tm = timing.train(fb.table, label)
     version = started.strftime("%Y%m%d-%H%M%S") + ("-synthetic" if synthetic else "")
     registry.save(am, "approval", out / "models", version)
+    registry.save(live, "approval_live", out / "models", version)
     registry.save(tm, "timing", out / "models", version)
-    scores = score_sites(fb.table, am, tm)
+    scores = score_sites(fb.table, am, tm, live)
     scores.to_parquet(out / "site_scores.parquet", index=False)
     bt = walk_forward(fb.table, model=am.name)
     (out / "backtest.json").write_text(json.dumps(bt, indent=2), encoding="utf-8")
@@ -104,8 +121,20 @@ def build_all(
         "rows": {"features": len(fb.table), "scored": len(scores)},
         "approval": {
             "chosen": am.name,
-            "test": {k: am.card["test"].get(k) for k in ("rows", "auc", "brier", "max_decile_gap")},
+            "test": {
+                k: am.card["test"].get(k)
+                for k in ("rows", "auc", "brier", "max_decile_gap", "average_gap")
+            },
             "gates": am.card["gates"],
+        },
+        "approval_live": {
+            "chosen": live.name,
+            "test": {
+                k: live.card["test"].get(k)
+                for k in ("rows", "auc", "brier", "max_decile_gap", "average_gap")
+            },
+            "gates": live.card["gates"],
+            "scored_live": int((scores["odds_basis"] != "filing").sum()),
         },
         "timing": {"test": {k: v for k, v in tm.card["test"].items()}, "gates": tm.card["gates"]},
         "backtest": bt.get("overall"),

@@ -487,7 +487,7 @@ function renderSites() {
       <span class="r1"><span>${esc(s.council.replace(" County Council", "").replace(" City Council", " City"))}</span><span class="status ${esc(s.status)}">${esc(STATUS_WORDS[s.status] || s.status)}</span></span>
       <span class="r2">${esc(s.description.charAt(0).toUpperCase() + s.description.slice(1))}</span>
       <span class="r3"><span>${fmt.int(s.units)} homes</span>
-        <span class="meter" title="Approval odds"><i><b style="width:${(s.p_approval * 100).toFixed(0)}%"></b></i>${fmt.pct(s.p_approval, 0)}</span>
+        <span class="meter" title="${s.odds_basis === "further_info" ? "Live odds: updated after the council asked for further information" : "Approval odds"}"><i><b style="width:${(s.p_approval * 100).toFixed(0)}%"></b></i>${fmt.pct(s.p_approval, 0)}${s.odds_basis === "further_info" ? `<b class="live-tag">live</b>` : ""}</span>
         ${s.median_decision_months != null ? `<span>${s.median_decision_months} mo</span>` : ""}</span>
     </button></li>`).join("");
   }
@@ -539,14 +539,17 @@ const refresh = debounce(async (instant) => {
 function renderUnder() {
   const u = S.under, pl = u.planning, c = u.cases;
   syncForm();
-  $("#odds-model").textContent = `Model ${fmt.pct(pl.p_approval_model, 0)}`;
+  const live = pl.odds_basis === "further_info";
+  $("#odds-model").textContent = live
+    ? `Model ${fmt.pct(pl.p_approval_model, 0)} live, ${fmt.pct(pl.p_filing, 0)} at filing`
+    : `Model ${fmt.pct(pl.p_approval_model, 0)}`;
 
   // calculator steps
   const timing = pl.median_decision_months != null
     ? `month ${pl.median_decision_months}<small> after lodging</small>`
     : "after month 60";
   $("#calc-steps").innerHTML = `
-    <li><span>Approval odds ${infoBtn("Approval odds")}</span><span class="v">${fmt.pct(pl.p_approval, 0)} <small>${pl.odds_source === "model" ? "model" : "yours"}</small></span></li>
+    <li><span>Approval odds ${infoBtn("Approval odds")}</span><span class="v">${fmt.pct(pl.p_approval, 0)} <small>${pl.odds_source !== "model" ? "yours" : live ? "live" : "model"}</small></span></li>
     <li><span>Typical decision ${infoBtn("Decision timing")}</span><span class="v">${timing}</span></li>
     <li class="moss"><span>If approved</span><span class="v">${fmt.mult(c.approval.multiple)} <small>${fmt.pct(c.approval.irr)}</small></span></li>
     <li class="heather"><span>If refused</span><span class="v">${fmt.mult(c.refusal.multiple)} <small>${fmt.pct(c.refusal.irr)}</small></span></li>`;

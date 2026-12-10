@@ -10,6 +10,7 @@ Rules that keep the models honest:
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -46,7 +47,16 @@ TEXT_FLAGS = {
     "mixed_use": r"retail|commercial|office|creche|cafe|restaurant",
     "tall": r"\b(?:[6-9]|[1-4]\d)\s*(?:no\.?\s*)?(?:-|\s)?storey",
     "flood_text": r"flood",
+    # Added after the first real-data build (Dec 2026): each lifted held-out accuracy.
+    "lrd": r"large[- ]scale residential|\bLRD\b",
+    "amend": r"amend|alteration|modif|revis",
+    "retention": r"retention|to retain",
+    "ext_duration": r"extension of (?:the )?duration|extend the (?:appropriate|life)",
+    "change_use": r"change of use",
+    "phase": r"\bphase\b",
+    "care": r"nursing|care home|assisted living|older person",
 }
+STOREYS = r"(\d{1,2})\s*(?:no\.?\s*)?(?:-|\s)?(?:storey|story|stories|floor)"
 
 APPROVAL_FEATURES_NUM = [
     "log_units",
@@ -66,6 +76,16 @@ APPROVAL_FEATURES_NUM = [
     "site_prior_apps",
     "site_prior_refusal",
     "source_shd",
+    "lrd",
+    "amend",
+    "retention",
+    "ext_duration",
+    "change_use",
+    "phase",
+    "care",
+    "storeys_max",
+    "log_desc_len",
+    "log_density",
 ]
 APPROVAL_FEATURES_CAT = ["council"]
 
@@ -207,6 +227,23 @@ def _text_flags(rows: pd.DataFrame) -> pd.DataFrame:
     text = rows["description"].fillna("")
     for name, pattern in TEXT_FLAGS.items():
         rows[name] = text.str.contains(pattern, case=False, regex=True).astype(int)
+    return description_facts(rows)
+
+
+def description_facts(rows: pd.DataFrame) -> pd.DataFrame:
+    """Numbers read from the description and site area: tallest storey count mentioned,
+    description length (bigger, more complex schemes say more) and homes per hectare."""
+    text = rows["description"].fillna("").astype(str)
+    found = text.str.findall(STOREYS, flags=re.IGNORECASE)
+    rows["storeys_max"] = found.map(
+        lambda xs: max((int(x) for x in xs if int(x) < 60), default=np.nan)
+    ).astype("float64")
+    rows["log_desc_len"] = np.log1p(text.str.len()).astype("float64")
+    area = pd.to_numeric(rows.get("site_area"), errors="coerce")
+    if area is None:
+        area = pd.Series(np.nan, index=rows.index)
+    density = (rows["units"] / area.where(area > 0.01)).clip(upper=2000)
+    rows["log_density"] = np.log1p(density).astype("float64")
     return rows
 
 
@@ -224,7 +261,10 @@ def _history(rows: pd.DataFrame) -> pd.DataFrame:
     n = len(rows)
     xy = rows[["x", "y"]].to_numpy()
     has_xy = ~np.isnan(xy).any(axis=1)
-    tree = cKDTree(np.where(has_xy[:, None], xy, 1e12))
+    # Rows without a location get their own far-away spot, so they never neighbour each other.
+    far = np.column_stack([1e12 + np.arange(n) * 1e7, np.full(n, 1e12)])
+    xy_q = np.where(has_xy[:, None], xy, far)
+    tree = cKDTree(xy_q)
     received = _days(rows["received"])
     decided = _days(rows["final_decision_date"])  # NaN when not decided
     refused = (rows["final_outcome"] == "refused").to_numpy()
@@ -249,7 +289,7 @@ def _history(rows: pd.DataFrame) -> pd.DataFrame:
     local_count = np.zeros(n)
     site_apps = np.zeros(n)
     site_refusal = np.zeros(n)
-    neighbours = tree.query_ball_point(np.where(has_xy[:, None], xy, 1e12), r=LOCAL_RADIUS_M)
+    neighbours = tree.query_ball_point(xy_q, r=LOCAL_RADIUS_M)
     for i in range(n):
         t = received[i]
         if not has_xy[i]:

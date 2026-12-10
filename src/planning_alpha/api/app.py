@@ -173,6 +173,7 @@ def map_points() -> dict[str, Any]:
                 str(pd.Timestamp(r.received).date()),
                 str(r.description)[:150],
                 1 if r.source == "shd" else 0,
+                0 if r.odds_basis == "filing" else 1,
             ]
         )
     pending = df["final_outcome"] == "pending"
@@ -189,6 +190,7 @@ def map_points() -> dict[str, Any]:
             "received",
             "description",
             "shd",
+            "live",
         ],
         "statuses": STATUS_CODES,
         "councils": councils,
@@ -197,6 +199,7 @@ def map_points() -> dict[str, Any]:
             "schemes": len(df),
             "homes": int(df["units"].sum()),
             "waiting": int(pending.sum()),
+            "live": int((df["odds_basis"] != "filing").sum()),
             "homes_waiting": int(df.loc[pending, "units"].sum()),
             "avg_p": round(float(df["p_approval"].mean()), 4),
             "median_months": None
@@ -223,6 +226,8 @@ def _site_summary(r: pd.Series) -> dict[str, Any]:
         "received": str(pd.Timestamp(r["received"]).date()),
         "status": r["final_outcome"],
         "p_approval": round(float(r["p_approval"]), 4),
+        "p_filing": round(float(r.get("p_filing", r["p_approval"])), 4),
+        "odds_basis": str(r.get("odds_basis", "filing")),
         "p_decided_12m": round(float(r["p_decided_12m"]), 4),
         "median_decision_months": None if pd.isna(median) else int(median),
         "source": r["source"],

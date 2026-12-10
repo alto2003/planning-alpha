@@ -29,6 +29,15 @@ class AppState:
     approval_card: dict[str, Any]
     timing_card: dict[str, Any]
     driver_cache: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    approval_live: ApprovalModel | None = None
+    approval_live_card: dict[str, Any] = field(default_factory=dict)
+
+    def odds_model(self, app_id: str) -> ApprovalModel:
+        """The model behind a site's current odds (live once further info is requested)."""
+        basis = self.scores.loc[app_id].get("odds_basis", "filing")
+        if basis != "filing" and self.approval_live is not None:
+            return self.approval_live
+        return self.approval
 
     @property
     def synthetic(self) -> bool:
@@ -71,4 +80,12 @@ def load_state(root: Path | None = None) -> AppState:
     )
     approval, a_card = registry.load("approval", root / "models")
     timing, t_card = registry.load("timing", root / "models")
-    return AppState(root, manifest, scores, features, approval, timing, a_card, t_card)
+    state = AppState(root, manifest, scores, features, approval, timing, a_card, t_card)
+    if (root / "models" / "approval_live").exists():
+        state.approval_live, state.approval_live_card = registry.load(
+            "approval_live", root / "models"
+        )
+    if "odds_basis" not in state.scores:
+        state.scores["odds_basis"] = "filing"
+        state.scores["p_filing"] = state.scores["p_approval"]
+    return state

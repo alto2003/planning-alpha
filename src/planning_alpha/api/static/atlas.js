@@ -341,18 +341,19 @@ function areaRows(pt) {
 }
 
 function areaStats(idx) {
-  let homes = 0, pw = 0, waiting = 0;
+  let homes = 0, pw = 0, waiting = 0, live = 0;
   const councils = {};
   idx.forEach((i) => {
     const r = map.rows[i];
     homes += r[4];
     pw += r[4] * r[5];
     if (map.statuses[r[6]] === "pending") waiting += 1;
+    if (r[11]) live += 1;
     councils[map.councils[r[1]]] = (councils[map.councils[r[1]]] || 0) + r[4];
   });
   const council = Object.entries(councils).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
   const meds = idx.map((i) => map.rows[i][7]).filter((v) => v != null).sort((a, b) => a - b);
-  return { homes, p: homes ? pw / homes : null, waiting, council, median: meds.length ? meds[Math.floor(meds.length / 2)] : null };
+  return { homes, p: homes ? pw / homes : null, waiting, live, council, median: meds.length ? meds[Math.floor(meds.length / 2)] : null };
 }
 
 function showTip(pt, ev) {
@@ -365,7 +366,8 @@ function showTip(pt, ev) {
       <div class="tt-row"><span>Schemes within ${AREA_KM} km</span><span>${idx.length}</span></div>
       <div class="tt-row"><span>Homes</span><span>${int(s.homes)}</span></div>
       <div class="tt-row"><span>Chance of planning</span><span>${pct(s.p)}</span></div>
-      <div class="tt-row"><span>Waiting for a decision</span><span>${s.waiting}</span></div>`;
+      <div class="tt-row"><span>Waiting for a decision</span><span>${s.waiting}</span></div>
+      ${s.live ? `<div class="tt-row"><span>Odds updated after a further-info request</span><span>${s.live}</span></div>` : ""}`;
   }
   tipEl.hidden = false;
   const tr = tipEl.getBoundingClientRect();
@@ -399,13 +401,14 @@ function select(pt) {
   document.getElementById("ac-ring").style.setProperty("--p", `${(s.p * 360).toFixed(1)}deg`);
   document.getElementById("ac-facts").innerHTML = [
     ["Waiting for a decision", `${s.waiting} of ${idx.length}`],
+    ...(s.live ? [["Live odds", `${s.live} after further info`]] : []),
     ["Typical decision", s.median != null ? `month ${s.median}` : "over 5 years"],
   ].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
   document.getElementById("ac-list").innerHTML = idx.slice(0, 8).map((ri) => {
     const r = map.rows[ri];
     return `<li><button type="button" data-row="${ri}">
       <span class="acl-d">${esc(cap(r[9]).slice(0, 84))}${r[9].length > 84 ? "…" : ""}</span>
-      <span class="acl-m"><span>${int(r[4])} homes</span><span>${esc(STATUS_WORDS[map.statuses[r[6]]] || "")}</span><span class="acl-p"><i style="--w:${Math.round(r[5] * 100)}%"></i>${pct(r[5])}</span></span>
+      <span class="acl-m"><span>${int(r[4])} homes</span><span>${esc(STATUS_WORDS[map.statuses[r[6]]] || "")}</span><span class="acl-p"><i style="--w:${Math.round(r[5] * 100)}%"></i>${pct(r[5])}${r[11] ? `<b class="live-tag" title="Updated after the council asked for further information">live</b>` : ""}</span></span>
     </button></li>`;
   }).join("") + (idx.length > 8 ? `<li class="acl-more">and ${idx.length - 8} more in Underwrite</li>` : "");
   card.hidden = false;

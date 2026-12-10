@@ -74,7 +74,7 @@ def _site_block(state: AppState, req: DealRequest) -> dict[str, Any]:
             row = state.features.loc[[req.site_id]]
             drivers = [
                 {**d, "label": FEATURE_LABELS.get(d["feature"], d["feature"])}
-                for d in state.approval.explain(row, top=5)
+                for d in state.odds_model(req.site_id).explain(row, top=5)
             ]
             if len(state.driver_cache) > 20_000:
                 state.driver_cache.clear()
@@ -89,6 +89,8 @@ def _site_block(state: AppState, req: DealRequest) -> dict[str, Any]:
             "status": site["final_outcome"],
             "already_lodged": bool(lodged),
             "drivers": drivers,
+            "odds_basis": str(site.get("odds_basis", "filing")),
+            "p_filing": round(float(site.get("p_filing", site["p_approval"])), 4),
         }
     else:
         cdf = state.council_cdf(req.council)

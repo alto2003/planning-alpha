@@ -197,3 +197,36 @@ def test_council_name_variants_are_merged() -> None:
         "Limerick City and County Council",
         "Fingal County Council",
     ]
+
+
+def test_schemes_without_location_are_not_neighbours(planning: pd.DataFrame) -> None:
+    no_xy = planning.assign(ITMEasting=np.nan, ITMNorthing=np.nan)
+    t = build_features(no_xy, None, SNAPSHOT).table
+    assert (t["local_decided_3y"] == 0).all()
+    assert (t["site_prior_apps"] == 0).all()
+
+
+def test_description_facts() -> None:
+    from planning_alpha.features.build import _text_flags
+
+    rows = pd.DataFrame(
+        {
+            "description": [
+                "Large-scale Residential Development of 120 apartments in blocks of 4 to 9 storeys",
+                "Permission for amendments to permitted scheme, change of use and retention",
+                "",
+            ],
+            "units": [120, 40, 10],
+            "site_area": [1.5, np.nan, 0.0],
+        }
+    )
+    out = _text_flags(rows)
+    assert out["lrd"].tolist() == [1, 0, 0]
+    assert out["amend"].tolist() == [0, 1, 0]
+    assert out["retention"].tolist() == [0, 1, 0]
+    assert out["change_use"].tolist() == [0, 1, 0]
+    assert out["storeys_max"].iloc[0] == 9
+    assert np.isnan(out["storeys_max"].iloc[1])
+    assert out["log_density"].iloc[0] == pytest.approx(np.log1p(80))
+    assert np.isnan(out["log_density"].iloc[1])
+    assert np.isnan(out["log_density"].iloc[2])

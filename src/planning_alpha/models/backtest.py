@@ -2,7 +2,8 @@
 
 For each quarter, train only on applications whose final decision was known before the
 quarter began, then predict the applications filed in that quarter. This is what the model
-would really have said at the time.
+would really have said at the time. The same drift step as the live model is applied: half
+the latest yearly change in approval log-odds among decisions known by then.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 
-from planning_alpha.models.approval import candidates, design
+from planning_alpha.models.approval import DRIFT_WEIGHT, _logit, candidates, design, yearly_drift
 
 GATE_GAP = 0.05
 
@@ -35,7 +36,9 @@ def walk_forward(
         if len(known) < 100 or len(target) < 10 or known["approved"].nunique() < 2:
             continue
         pipe = candidates()[model].fit(design(known, model), known["approved"].astype(int))
-        p = pipe.predict_proba(design(target, model))[:, 1]
+        raw = pipe.predict_proba(design(target, model))[:, 1]
+        z = _logit(raw) + DRIFT_WEIGHT * yearly_drift(known)
+        p = 1 / (1 + np.exp(-z))
         y = target["approved"].to_numpy()
         all_p.append(p)
         all_y.append(y)

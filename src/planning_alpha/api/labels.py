@@ -20,6 +20,17 @@ FEATURE_LABELS: dict[str, str] = {
     "site_prior_apps": "Earlier applications on the same site",
     "site_prior_refusal": "Earlier refusal on the same site",
     "source_shd": "Fast-track SHD scheme (decided by the Board)",
+    "lrd": "Large-scale residential development (LRD)",
+    "amend": "Amends an earlier permission",
+    "retention": "Asks to keep work already built (retention)",
+    "ext_duration": "Asks for more time on an existing permission",
+    "change_use": "Change of use",
+    "phase": "One phase of a bigger scheme",
+    "care": "Nursing home or older people's housing",
+    "storeys_max": "Tallest building (storeys)",
+    "log_desc_len": "Length of the description",
+    "log_density": "Homes per hectare",
+    "fi_requested": "Council asked for further information",
 }
 
 GLOSSARY: dict[str, str] = {
@@ -29,6 +40,8 @@ GLOSSARY: dict[str, str] = {
     "Chance of loss": "Share of outcomes where the equity gets back less than it put in.",
     "Max bid": "Highest land price that still meets the target IRR, given the planning odds.",
     "Approval odds": "Model's chance the scheme ends up granted, after any appeal.",
+    "Live odds": "For schemes still waiting: odds updated once the council has asked for "
+    "further information, which tells the model the council is engaging with the scheme.",
     "Decision timing": "Chance the final decision has arrived by each month after filing.",
     "Value of flexibility": "Extra value from being able to appeal or redesign after a "
     "refusal instead of selling straight away.",

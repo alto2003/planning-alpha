@@ -54,9 +54,12 @@ def test_approval_learns_real_signal(am: approval.ApprovalModel) -> None:
 def test_probabilities_are_sane(am: approval.ApprovalModel, features: pd.DataFrame) -> None:
     p = am.predict(features)
     assert ((p > 0) & (p < 1)).all()
-    labelled = features[features["approved"].notna()]
-    # Calibrated: mean predicted is near the observed approval rate.
-    assert abs(am.predict(labelled).mean() - labelled["approved"].mean()) < 0.05
+    labelled = features[features["approved"].notna()].sort_values("received")
+    # Calibrated to today: average odds on the latest fifth of decided schemes match what
+    # happened to them, moved by at most half a year's drift.
+    recent = labelled.iloc[-(len(labelled) // 5) :]
+    assert abs(am.predict(recent).mean() - recent["approved"].mean()) < 0.06
+    assert am.card["calibration"]["recent_rows"] == len(recent)
 
 
 def test_risk_factors_push_the_right_way(
@@ -123,3 +126,27 @@ def test_walk_forward_backtest(features: pd.DataFrame) -> None:
     assert 0 <= bt["overall"]["predicted_approval"] <= 1
     assert bt["overall"]["auc"] > 0.6
     assert isinstance(bt["gate_within_5_points"], bool)
+
+
+def test_yearly_drift_follows_rising_rates() -> None:
+    years = np.repeat([2023, 2024, 2025], 200)
+    approved = np.concatenate(
+        [
+            np.r_[np.ones(140), np.zeros(60)],
+            np.r_[np.ones(160), np.zeros(40)],
+            np.r_[np.ones(170), np.zeros(30)],
+        ]
+    )
+    df = pd.DataFrame(
+        {"received": pd.to_datetime([f"{y}-06-01" for y in years], utc=True), "approved": approved}
+    )
+    expected = np.log(0.85 / 0.15) - np.log(0.8 / 0.2)
+    assert approval.yearly_drift(df) == pytest.approx(expected, abs=1e-3)
+    assert approval.yearly_drift(df.iloc[:150]) == 0.0
+
+
+def test_live_model_reads_further_information(features: pd.DataFrame) -> None:
+    live = approval.train(features, "synthetic", live=True)
+    assert live.name.endswith("_live")
+    assert "fi_requested" in approval.columns(live.name)
+    assert live.card["model"] == "approval_live"
