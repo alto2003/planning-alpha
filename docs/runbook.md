@@ -71,3 +71,45 @@ The job opens a GitHub issue with a link to the run. The site keeps serving the 
    inputs and must match.
 3. If you change formulas or layout, change `excel/build_deal_engine.py` too, rebuild with
    `make excel`, open and save in Excel, and run the tests.
+
+## 7. Models and the `artifacts` branch
+
+The weekly job runs `pa build` after the download: features, both models, site scores and the backtest. It force-pushes the result to the `artifacts` branch (one commit, replaced weekly).
+
+- Read `manifest.json` on that branch for the headline numbers and the quality checks.
+- To rebuild locally from a snapshot: `pa build --root data/raw --out artifacts`.
+- For the demo without data: `pa build --synthetic --out artifacts`.
+- A quality check that fails does **not** stop the build. It is shown in the app's model report and the IC memo. Do not hide it.
+
+## 8. Running the app
+
+```bash
+pa build --synthetic --out artifacts              # or copy the artifacts branch here
+PA_ARTIFACTS=artifacts uvicorn planning_alpha.api.app:app --port 8080
+open http://localhost:8080
+```
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `PA_ARTIFACTS` | `artifacts` | Folder with `manifest.json`, models and scores |
+| `PA_DEMO_IF_EMPTY` | `1` | Build a synthetic demo at start-up if the folder is empty (the container sets 0) |
+| `PA_RATE_LIMIT_PER_MIN` | `120` | Requests per minute per client; simulate, max price and memo count as 5 |
+
+Load test (needs a running server): `python scripts/load_test.py http://localhost:8080`. The target is p95 under 2 s for `/v1/underwrite` with 20 users at once.
+
+## 9. Release and deploy
+
+1. Update `CHANGELOG.md`, then `git tag v1.0.0 && git push --tags`.
+2. **Release and deploy** publishes a GitHub release with the Excel model attached.
+3. It builds the container with the latest `artifacts` branch and smoke-tests it.
+4. If these secrets exist it deploys to Cloud Run:
+
+| Secret / variable | What |
+| --- | --- |
+| `GCP_PROJECT` (secret) | Google Cloud project id |
+| `GCP_SA_KEY` (secret) | Service account JSON with Artifact Registry Writer and Cloud Run Admin |
+| `GCP_REGION` (variable) | Optional, default `europe-west1` |
+
+One-time setup: `gcloud artifacts repositories create planning-alpha --repository-format=docker --location=europe-west1`.
+
+Without the secrets the workflow still builds and tests the image. Any container host works: `docker build -t planning-alpha . && docker run -p 8080:8080 planning-alpha`.

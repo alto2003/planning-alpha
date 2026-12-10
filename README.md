@@ -6,38 +6,45 @@ A site's value depends on a planning decision nobody knows yet. Planning Alpha e
 
 > All deal numbers in this repo are illustrative. Nothing here is planning, legal or investment advice.
 
-## Status
+## What's in v1.0
 
-| Phase | What | State |
-| --- | --- | --- |
-| 0 | Repo, CI, weekly snapshot job, decision map, Dublin data profile | Code done and tested; first live run pending (needs the GitHub repo) |
-| 1 | Excel deal engine | Done: monthly model, 11 checks, tied to Python to the euro |
-| 2 | Data pipeline (clean, join, features) | Not started |
-| 3 | Approval model + V0 demo (14 Feb 2027) | Not started |
-| 4 | Timing model | Not started |
-| 5 | Python engine + simulation | Engine core done (cash flows, IRR, waterfall, reverse underwriting); simulation not started |
-| 6–8 | API, web app, validation, release (2 May 2027) | Not started |
+| Part | What it does |
+| --- | --- |
+| 🗺️ **Atlas** | Ridgeline map of every housing scheme in Ireland: ridge height = homes planned, colour = chance of planning. Click an area to see its schemes. |
+| 🧮 **Underwrite** | Type a land price, see the odds-weighted return and the **max bid** for your target IRR. Approval odds, decision timing, returns if approved/refused, 5,000 simulated futures, LP/GP view. |
+| 📄 **IC memo** | One-click PDF with the same numbers, written for an investment committee. |
+| 📊 **Model report** | How good the models are on years they never saw, quality checks shown pass or fail. |
+| 📗 **Excel deal engine** | The same deal maths in a formula-only workbook, tied to Python to the euro. Upload it to the app to load its assumptions. |
+
+Light and dark themes, works on phones, no paid map service.
+
+## How it works
+
+1. **Data.** Weekly snapshot of the national planning register (~510,000 applications, 31 councils) plus fast-track SHD cases. Applicant names and addresses are never requested.
+2. **Features.** One row per scheme of 10+ homes, using only what was known on the day it was lodged.
+3. **Approval odds.** Two model types compete on a held-out year; the winner is refitted on all years and calibrated. Walk-forward backtest by quarter.
+4. **Decision timing.** Survival model, with waiting and withdrawn cases kept (censored).
+5. **Deal engine.** Monthly cash flows, debt, IRR/XIRR, European waterfall, reverse underwriting.
+6. **Simulation.** Timing, outcome and exit price together, with the best of sell/appeal/redesign after a refusal.
 
 ## Repo map
 
 ```
-config/sources.yaml          public data sources and the personal fields never requested
+config/sources.yaml            data sources and the personal fields never requested
 src/planning_alpha/
-  pipeline/arcgis.py         ArcGIS REST client: paging, retries, personal-data guard
-  pipeline/download.py       dated Parquet snapshot + manifest per source
-  pipeline/decisions.py      raw decision text -> granted / refused / split / withdrawn / ...
-  pipeline/units.py          number of homes read from the description text
-  pipeline/schemas.py        pandera rules a snapshot must pass
-  pipeline/profile.py        Dublin profile and hand-review files
-  engine/deal.py             monthly/quarterly deal ledger, scenarios, reverse underwriting
-  engine/irr.py              IRR / XIRR that never returns a wrong number
-  engine/waterfall.py        European waterfall: capital, 8% pref, catch-up, 80/20
-  cli.py                     the `pa` command
-excel/planning_alpha_deal_engine.xlsx   Phase 1 model (all formulas)
-excel/build_deal_engine.py   rebuilds the workbook
-tests/                       167 tests, incl. Excel tie-out on 3 deals and property-based checks
-docs/                        runbook, decision log, licence log, data dictionary
-.github/workflows/           CI on every push; weekly data snapshot (Mondays 06:00 UTC)
+  pipeline/                    download, validation, decision mapping, unit parsing, profile
+  features/build.py            the feature table (no look-ahead)
+  models/                      approval, timing, registry, walk-forward backtest
+  engine/                      deal ledger, IRR, waterfall, Monte Carlo simulation
+  api/                         FastAPI app, underwriting logic, IC memo, web app (static/)
+  build.py                     `pa build`: features -> models -> site scores -> backtest
+  synthetic.py                 made-up data in the real schema, for tests and the demo
+excel/                         the Excel deal engine and its builder
+scripts/                       load test, coastline builder
+tests/                         221 tests: Excel tie-out, look-ahead, API, simulation golden tests
+docs/                          runbook, decision log, licence log, data dictionary
+.github/workflows/             CI, weekly data + model build, release and deploy
+Dockerfile                     one container: API + web app
 ```
 
 ## Quick start
@@ -47,9 +54,13 @@ Needs Python 3.12 or newer.
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pa deal-example            # the corrected deal from the brief
-pytest                     # all tests
+pa build --synthetic --out artifacts                   # demo models in about 5 s
+PA_ARTIFACTS=artifacts uvicorn planning_alpha.api.app:app --port 8080
+# open http://localhost:8080
+pytest                                                 # all tests
 ```
+
+With real data: `pa download --source all && pa build --root data/raw --out artifacts`, or check out the `artifacts` branch that the weekly job publishes.
 
 `pa deal-example` prints:
 

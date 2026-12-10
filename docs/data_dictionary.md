@@ -72,3 +72,45 @@ Source: SHD applications made to An Bord Pleanála, ArcGIS layer `SHD_Applicatio
 | appeal_outcome | same set | `decisions.classify(AppealDecision)` |
 | units | integer or blank | Council count if > 0, else parsed from the description |
 | units_source | field, parsed, missing | Where `units` came from |
+
+
+The planning snapshot also carries **itm_x, itm_y**: the point geometry in ITM metres, added by us because the source's own coordinate fields are empty.
+
+## Features: `artifacts/features/features.parquet`
+
+One row per scheme of 10+ homes (student schemes excluded). Built by `features/build.py`. Every precedent feature counts only decisions made **before** the scheme was lodged.
+
+| Field | Meaning |
+| --- | --- |
+| app_id | `<council>/<application number>` or `SHD/<case id>` |
+| source | `council` or `shd` |
+| council, description, units, units_source, x, y, received | From the snapshot (x, y in ITM metres) |
+| final_outcome | granted, refused, split, withdrawn, invalid or pending (appeal wins when decided) |
+| final_decision_date | Date of the final decision (blank unless decided) |
+| approved | 1 granted or split, 0 refused, blank otherwise: the approval model's target |
+| appealed, fi_requested | Went to appeal; further information was requested |
+| is_apartment, is_house, btr, student, demolition, protected, mixed_use, tall, flood_text | Words found in the description (0/1) |
+| post_reform | Lodged on or after 18 June 2025 (An Coimisiún Pleanála) |
+| council_refusal_rate_3y | Council refusals in the 3 years before lodging, shrunk toward the national rate |
+| local_refusal_rate_3y, local_decided_3y | Same within 1 km, and how many decisions that rests on |
+| site_prior_apps, site_prior_refusal | Earlier applications, and any refusal, within 25 m |
+| duration_months, event | Months from lodging to final decision (or to today / withdrawal when censored); 1 if decided |
+
+## Site scores: `artifacts/site_scores.parquet`
+
+Everything the app shows per scheme.
+
+| Field | Meaning |
+| --- | --- |
+| p_approval | Calibrated chance of planning, after any appeal |
+| p_decided_6m ... p_decided_24m | Chance the final decision has arrived by then |
+| median_decision_months | Month by which half of similar schemes are decided |
+| decision_cdf | JSON list: chance decided by month 0..60 |
+
+## Other build outputs
+
+| File | What |
+| --- | --- |
+| `models/approval/<version>/` and `models/timing/<version>/` | `model.joblib` plus `card.json` (metrics, quality checks, limits) |
+| `backtest.json` | Walk-forward predicted vs actual approval by quarter |
+| `manifest.json` | What was built, from which snapshot, headline metrics |

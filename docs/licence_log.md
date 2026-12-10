@@ -15,3 +15,5 @@ not use commercially until it is.
 | [PSRA Commercial Leases (Dublin CSVs)](https://data.gov.ie/dataset/dublin-commercial-lease-register) | Commercial rents | CC BY | Confirmed (data.gov.ie) | Credit the PSRA | Open CSVs stop at 2019. |
 | [CSO PxStat](https://www.cso.ie/en/aboutus/whoweare/copyrightpolicy) | Demographics, housing | CC BY 4.0 | Confirmed | "Source: CSO" | |
 | [OPW CFRAM flood extents](https://data.gov.ie/en_GB/dataset/cfram-river-flood-extents-current-scenario/resource/d4f4ee24-ef46-4e1a-bccc-a8f273fd5208) | Flood risk | CC BY-NC-ND 4.0 | Confirmed | Credit the OPW | **No commercial use, no derivatives.** Portfolio version only; OPW says maps are not for single-property judgments. |
+| [Natural Earth 1:10m land](https://www.naturalearthdata.com/about/terms-of-use/) (via the world-atlas npm package) | Island outline in the Atlas | Public domain | Confirmed | Not required ("Made with Natural Earth" welcome) | Reprojected to ITM by `scripts/make_ireland_outline.py` |
+| [Mona Sans](https://github.com/github/mona-sans) | Typeface in the app and IC memo | SIL Open Font License 1.1 | Confirmed | Licence file shipped in `static/fonts/` | |

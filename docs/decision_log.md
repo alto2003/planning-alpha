@@ -4,6 +4,17 @@ One line per choice and why. Newest first.
 
 | Date | Area | Decision | Why |
 | --- | --- | --- | --- |
+| 2026-12-10 | Data | Location = point geometry in ITM (EPSG:2157) | The national layer's `ITMEasting`/`ITMNorthing` attributes are empty for all 515,083 rows |
+| 2026-12-10 | Data | "Appealed" needs a case number with 4+ digits, or a real appeal decision | 493,154 rows hold a blank reference; others hold placeholders like `PL06D.` |
+| 2026-12-10 | Models | Approval: logistic vs gradient boosting, chosen by Brier score on the year after training; final refit on all years with out-of-time calibration | Honest out-of-sample choice, and the deployed model still learns the post-June-2025 regime |
+| 2026-12-10 | Models | Timing: Cox proportional hazards with censoring; constant columns dropped before fitting | Pending and withdrawn cases carry information; ignoring them flatters slow councils |
+| 2026-12-10 | Engine | Default sale month = lodging + expected decision + months to sell | A fixed 30-month hold made the fixed view and the simulation disagree badly for sites near a decision |
+| 2026-12-10 | Engine | Applications already lodged use the decision curve conditional on time already waited | A scheme 10 months in has a different clock from a new one |
+| 2026-12-10 | Engine | IRR roots by Brent's method inside each bracketing grid cell | Same precision as bisection, 10x faster; underwriting fell from 0.39 s to 0.04 s |
+| 2026-12-10 | Web | One FastAPI service serves the API and a no-build web app (plain HTML/CSS/JS) | Replaces the planned Next.js/Vercel front end: one container, one deploy, nothing to keep in sync |
+| 2026-12-10 | Web | Atlas is a 2D ridgeline map, not a 3D city | Two 3D versions were tried and rejected as hard to read; ridgelines show density and odds at a glance and run on any device |
+| 2026-12-10 | Web | Colour: moss = approval, heather = refusal, gorse = max bid; both themes pass colour-blind checks | One meaning per colour across every chart, table and the PDF |
+| 2026-12-10 | Ops | Built models published to an `artifacts` branch by the weekly job | Small, no personal data, and reachable by the deploy job without cloud storage credentials |
 | 2026-12-10 | Excel | Reverse underwriting interpolates over a 21-row price grid | Formula-only (no Goal Seek), so it updates live; Python solves exactly and the gap is tested (under EUR 2,000) |
 | 2026-12-10 | Excel | Every input is a named cell (`Price`, `LoanToValue`, ...) | Formulas read like the logic; tests read the workbook by name, not by cell position |
 | 2026-12-10 | Excel | Model runs monthly for 60 months; the brief's example is quarterly | Monthly is the Phase 1 spec. Monthly IRRs are within 0.5 points of the quarterly brief (31.7% vs 32.1% approved) |
