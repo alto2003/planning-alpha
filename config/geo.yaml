@@ -32,7 +32,7 @@ layers:
     publisher: Department of Housing, Local Government and Heritage
     licence: CC BY 4.0
     licence_url: https://data.gov.ie/dataset/residential-zoned-land-tax-final-map-for-2026
-    fields: []   # only the shapes: zoned, serviced land liable to the 3% annual tax
+    fields: [STATUS, ZONE_SYMBOLOGY]   # no parcel or owner details; 3/4 = proposed to be excluded
     note: Shown as a site fact, not used by the model (the map is drawn after the decisions it would predict).
 
   flood_river_cfram:

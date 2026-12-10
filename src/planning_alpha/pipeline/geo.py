@@ -526,6 +526,9 @@ def geo_features(rows: pd.DataFrame, root: Path | None) -> tuple[pd.DataFrame, d
 
     if by_use["rzlt"]:
         r = pd.concat(by_use["rzlt"], ignore_index=True)
+        if "ZONE_SYMBOLOGY" in r:  # 3 and 4 mark land proposed to be taken off the map
+            sym = pd.to_numeric(r["ZONE_SYMBOLOGY"], errors="coerce")
+            r = r[~sym.isin([3, 4])].reset_index(drop=True)
         pi, _ = containing(x, y, r["geometry"].to_numpy())
         flag = np.zeros(n, float)
         flag[pi] = 1.0

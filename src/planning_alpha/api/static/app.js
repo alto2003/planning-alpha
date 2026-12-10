@@ -737,6 +737,7 @@ const GATE_WORDS = {
 const MODEL_WORDS = { logistic: "Logistic regression", boosting: "Gradient-boosted trees", text: "Logistic regression that also reads the description" };
 const MODEL_SHORT = { logistic: "Logistic", boosting: "Boosted trees", text: "Text-aware" };
 const baseName = (k) => String(k || "").replace(/_live$/, "");
+const ptsOf = (v) => (v == null ? "n/a" : `${(v * 100).toFixed(1)} pts`);
 
 async function loadReport() {
   if (S.reportLoaded) return;
@@ -758,7 +759,7 @@ async function loadReport() {
       <h2>Approval odds</h2>
       <dl class="facts">
         ${stat("", "Ranks correctly", auc != null ? fmt.pct(auc, 0) : "n/a", "of approved/refused pairs (AUC)")}
-        ${stat("", "Average miss across bands", fmt.pct(at.average_gap), `largest ${fmt.pct(at.max_decile_gap)}; chance alone moves a band ±${fmt.pct(at.decile_noise_95, 0)}`)}
+        ${stat("", "Average miss across bands", ptsOf(at.average_gap), `largest ${ptsOf(at.max_decile_gap)}; chance alone moves a band up to ${ptsOf(at.decile_noise_95)}`)}
         ${stat("", "Applications tested", fmt.int(at.rows), `approval rate ${fmt.pct(at.approval_rate, 0)}`)}
         ${stat("", "Model chosen", esc(MODEL_SHORT[a.chosen] || a.chosen), a.chosen === "text" ? "reads the description too; best on the tuning year" : "best on the tuning year")}
       </dl>
@@ -768,7 +769,7 @@ async function loadReport() {
       <p>${geo.zoning_known_share != null ? `Zoning in force at lodging is known for ${fmt.pct(geo.zoning_known_share, 0)} of schemes. ` : ""}${geo.flood_b_share != null ? `${fmt.pct(geo.flood_b_share, 0)} sit inside an OPW flood extent (${fmt.pct(geo.flood_a_share, 0)} in zone A). ` : ""}${geo.on_rzlt_share != null ? `${fmt.pct(geo.on_rzlt_share, 0)} are on the 2026 serviced-land tax map.` : ""}</p>` : ""}
       <h3>Predicted odds against what happened</h3>
       <div class="chart" id="chart-calib" role="img" aria-label="Calibration: predicted against actual approval rate"></div>
-      <p class="note">Each dot is a tenth of the test schemes, grouped by predicted odds. On the dashed line, prediction equals reality. With about ${fmt.int(Math.round((at.rows || 0) / 10))} schemes per dot, chance alone moves a dot up to ±${fmt.pct(at.decile_noise_95, 0)}.</p>
+      <p class="note">Each dot is a tenth of the test schemes, grouped by predicted odds. On the dashed line, prediction equals reality. With about ${fmt.int(Math.round((at.rows || 0) / 10))} schemes per dot, chance alone moves a dot up to ${ptsOf(at.decile_noise_95)}.</p>
       <h3>Models that competed</h3>
       <div class="table-scroll"><table class="ledger"><thead><tr><th>Model</th><th>Ranks correctly (AUC)</th><th>Average error (Brier)</th><th>Log loss</th></tr></thead><tbody>
         ${cand.map(([k, v]) => `<tr><td>${esc(MODEL_WORDS[k] || k)}${k === a.chosen ? " <span class=\"chip\">chosen</span>" : ""}</td><td>${fmt.pct(v.auc, 1)}</td><td>${v.brier?.toFixed(3)}</td><td>${v.log_loss?.toFixed(3)}</td></tr>`).join("")}
