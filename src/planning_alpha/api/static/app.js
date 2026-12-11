@@ -279,7 +279,7 @@ function roundedTopBar(x, y, w, h, r) {
 }
 
 function histogram(el, hist, pcts) {
-  const f = frame(el, 220, { l: 16, r: 16, b: 46 });
+  const f = frame(el, 220, { l: 16, r: 16, b: 62 });
   const { edges, counts } = hist;
   const total = counts.reduce((a, b) => a + b, 0) || 1;
   const top = Math.max(...counts) || 1;
@@ -292,10 +292,17 @@ function histogram(el, hist, pcts) {
     return `<path class="bar ${cls}" data-i="${i}" d="${roundedTopBar(f.P.l + i * bw + 1, f.P.t + f.ih - h, bw - 2, h, 3)}"/>`;
   }).join("");
   const ticks = [0, 0.5, 1, 1.5, 2, 2.5, 3].map((v) => `<text x="${sx(v)}" y="${f.P.t + f.ih + 18}" text-anchor="middle">${v.toFixed(1)}x${v === 3 ? "+" : ""}</text>`).join("");
+  // Labels sit under their mark, turn inward at the edges, and drop to a second row
+  // rather than overlap the one before (about 6.5 px a character at this size).
+  let lastRight = -Infinity;
   const marks = [["p5", "Bad case"], ["p50", "Middle"], ["p95", "Good case"]].map(([k, label]) => {
-    const v = Math.min(pcts[k], 2.999), x = sx(v);
-    return `<line class="pmark" x1="${x}" x2="${x}" y1="${f.P.t + f.ih + 24}" y2="${f.P.t + f.ih + 30}"/>`
-      + `<text class="lbl" x="${x}" y="${f.P.t + f.ih + 42}" text-anchor="middle">${label} ${fmt.mult(pcts[k])}</text>`;
+    const v = Math.min(pcts[k], 2.999), x = sx(v), text = `${label} ${fmt.mult(pcts[k])}`, w = text.length * 6.5;
+    const anchor = x - w / 2 < f.P.l ? "start" : x + w / 2 > f.W - f.P.r ? "end" : "middle";
+    const left = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2;
+    const row = left < lastRight + 8 ? 1 : 0;
+    if (!row) lastRight = left + w;
+    return `<line class="pmark" x1="${x}" x2="${x}" y1="${f.P.t + f.ih + 24}" y2="${f.P.t + f.ih + 30 + row * 14}"/>`
+      + `<text class="lbl" x="${x}" y="${f.P.t + f.ih + 42 + row * 14}" text-anchor="${anchor}">${text}</text>`;
   }).join("");
   const one = sx(1);
   el.innerHTML = `<svg viewBox="0 0 ${f.W} ${f.H}" height="${f.H}">
@@ -524,7 +531,18 @@ function renderSites() {
   $("#site-more").hidden = S.sites.length >= S.total;
 }
 
+const SIZED_DEAL = ["price", "acquisition_costs", "planning_spend"];
+const SIZED_OPTIONS = ["appeal_cost", "redesign_cost"];
+
 function selectSite(id) {
+  // A site of your own starts from the default deal, not the size of the scheme open before;
+  // terms you typed yourself are kept.
+  if (!id && S.sizing && !S.edited) {
+    SIZED_DEAL.forEach((k) => { S.req.deal[k] = S.defaults.deal[k]; });
+    SIZED_OPTIONS.forEach((k) => { S.req.options[k] = S.defaults.options[k]; });
+    S.req.value_approved = S.defaults.value_approved;
+    S.req.value_refused = S.defaults.value_refused;
+  }
   S.site = id ? S.sites.find((s) => s.app_id === id) || S.site : null;
   S.req.site_id = id;
   S.req.size_to_site = Boolean(id);
@@ -572,7 +590,7 @@ function renderSiteNote() {
     parts.push(`This application was ${word === "has no decision on record" ? "lodged but " + word : word}. The numbers price a new application like it, at the odds the model gives at filing.`);
   }
   if (z) {
-    parts.push(`Deal sized to ${fmt.int(z.units)} homes at ${fmt.eur(z.value_per_home)} of site value a home with planning (${z.region}, SCSI build-cost data)${S.edited ? ", then your edits" : ""}. Change any term on the right.`);
+    parts.push(`Deal sized to ${fmt.int(z.units)} homes at ${fmt.eur(z.value_per_home)} of site value a home with planning (${z.region}, SCSI build-cost data)${S.edited ? ", then your edits" : ""}. Change any term in Deal terms.`);
   }
   el.textContent = parts.join(" ");
   el.title = z ? z.source : "";

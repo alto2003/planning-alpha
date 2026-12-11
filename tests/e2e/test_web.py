@@ -252,6 +252,10 @@ def test_site_list_filters_sort_search_and_pick(make_page: Any, base_url: str) -
     settle(page)
     assert page.evaluate("S.req.site_id") is None
     assert "not on the register" in page.inner_text("#site-title")
+    # your own site starts from the default deal, not the last scheme's size
+    defaults = page.evaluate("S.defaults")
+    assert page.evaluate("S.req.deal.price") == defaults["deal"]["price"]
+    assert page.evaluate("S.req.value_approved") == defaults["value_approved"]
     assert_page_matches_api(page)
 
 
