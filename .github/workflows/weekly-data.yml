@@ -65,7 +65,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q -B live
           rm -rf deploy/artifacts && mkdir -p deploy/artifacts
-          rsync -a --exclude .git artifacts/ deploy/artifacts/
+          cp -a artifacts/. deploy/artifacts/ && rm -rf deploy/artifacts/.git
           git add -f deploy/artifacts
           git commit -q -m "Live: code ${GITHUB_SHA::7} with models $(python -c "import json;print(json.load(open('artifacts/manifest.json'))['version'])")"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" live:live
