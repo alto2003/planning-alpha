@@ -1,4 +1,4 @@
-# Planning Alpha API + web app, for Cloud Run (or any container host).
+# Planning Alpha API + web app, for Render, Cloud Run or any container host.
 # Build:  docker build -t planning-alpha .
 # Run:    docker run -p 8080:8080 planning-alpha
 # With real models: put the "artifacts" branch contents in deploy/artifacts before building
@@ -24,4 +24,6 @@ USER app
 ENV PA_ARTIFACTS=/app/artifacts PA_DEMO_IF_EMPTY=0
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request,os;urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/v1/health')"
-CMD ["sh", "-c", "uvicorn planning_alpha.api.app:app --host 0.0.0.0 --port ${PORT} --workers 2 --proxy-headers"]
+# WEB_CONCURRENCY sets the number of workers (each holds the models: about 435 MB). Render's
+# 512 MB plans need 1; the default of 2 suits hosts with 1 GB or more.
+CMD ["sh", "-c", "uvicorn planning_alpha.api.app:app --host 0.0.0.0 --port ${PORT} --workers ${WEB_CONCURRENCY:-2} --proxy-headers --forwarded-allow-ips '*'"]

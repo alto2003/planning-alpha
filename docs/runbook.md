@@ -113,3 +113,26 @@ Load test (needs a running server): `python scripts/load_test.py http://localhos
 One-time setup: `gcloud artifacts repositories create planning-alpha --repository-format=docker --location=europe-west1`.
 
 Without the secrets the workflow still builds and tests the image. Any container host works: `docker build -t planning-alpha . && docker run -p 8080:8080 planning-alpha`.
+
+
+## 10. Hosting on Render
+
+The app runs on Render as one Docker web service, set up by `render.yaml`.
+
+1. Every weekly data run force-pushes the `live` branch: the code from `main` plus that week's
+   models in `deploy/artifacts`. Render watches `live` and redeploys on each push, so the site
+   picks up new data by itself every Monday. Run the weekly job once by hand (Actions ›
+   Weekly data snapshot › Run workflow) to create `live` the first time.
+2. In Render: New › Blueprint, connect the GitHub repo `alto2003/planning-alpha` (allow Render's
+   GitHub app to see this private repo), pick `main` as the Blueprint branch and apply. Render
+   reads `render.yaml` and creates the `planning-alpha` web service on the `live` branch.
+3. Plan: Starter (`0.5c-512mb`, about $7 a month, never sleeps). One worker fits in 512 MB
+   (about 435 MB with real models). The free plan works for testing, but it sleeps after 15 idle
+   minutes and has 0.1 CPU, so the first visit waits about a minute and the simulation is slow.
+4. Region: Frankfurt (closest to Ireland). It cannot be changed after the service is created.
+5. Check: open `https://<service>.onrender.com/v1/health`, then the home page. The Model report tab
+   shows the model version, which should match the latest `artifacts` branch commit.
+6. Custom domain (optional): Settings › Custom Domains in Render, then the DNS record it shows.
+
+If a deploy fails, Render keeps serving the previous one. The deploy log is under the service's
+Events tab; the usual cause is a failed weekly job, which also opens a GitHub issue.

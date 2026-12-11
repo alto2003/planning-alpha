@@ -1,0 +1,20 @@
+# Render Blueprint (https://render.com/docs/blueprint-spec).
+# One always-on web service, built from the Dockerfile on the `live` branch. The weekly data job
+# force-pushes `live` = this week's code + this week's real models, so Render redeploys itself
+# every Monday with fresh data. Nothing secret lives here.
+services:
+  - type: web
+    name: planning-alpha
+    runtime: docker
+    branch: live
+    # Starter: 0.5 CPU, 512 MB, about $7 a month, never sleeps. "free" also works for testing,
+    # but it sleeps after 15 idle minutes (about a minute to wake) and has 0.1 CPU, so the
+    # simulation and memo are slow.
+    plan: 0.5c-512mb
+    region: frankfurt # closest Render region to Ireland; cannot be changed later
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /v1/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: WEB_CONCURRENCY
+        value: "1" # one worker uses about 435 MB with the real models loaded
