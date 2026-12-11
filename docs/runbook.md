@@ -126,9 +126,11 @@ The app runs on Render as one Docker web service, set up by `render.yaml`.
 2. In Render: New › Blueprint, connect the GitHub repo `alto2003/planning-alpha` (allow Render's
    GitHub app to see this private repo), pick `main` as the Blueprint branch and apply. Render
    reads `render.yaml` and creates the `planning-alpha` web service on the `live` branch.
-3. Plan: Starter (`0.5c-512mb`, about $7 a month, never sleeps). One worker fits in 512 MB
-   (about 435 MB with real models). The free plan works for testing, but it sleeps after 15 idle
-   minutes and has 0.1 CPU, so the first visit waits about a minute and the simulation is slow.
+3. Plan: free for now. One worker fits in 512 MB (about 425 MB with real models). It sleeps
+   after 15 idle minutes, so the first visit after a quiet spell waits about a minute, and with
+   0.1 CPU the simulation and memo take longer. Before launch, switch to Starter (`0.5c-512mb`,
+   about $7 a month, never sleeps): change `plan` in `render.yaml`, or Settings › Instance Type
+   in Render.
 4. Region: Frankfurt (closest to Ireland). It cannot be changed after the service is created.
 5. Check: open `https://<service>.onrender.com/v1/health`, then the home page. The Model report tab
    shows the model version, which should match the latest `artifacts` branch commit.

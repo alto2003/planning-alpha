@@ -7,10 +7,11 @@ services:
     name: planning-alpha
     runtime: docker
     branch: live
-    # Starter: 0.5 CPU, 512 MB, about $7 a month, never sleeps. "free" also works for testing,
-    # but it sleeps after 15 idle minutes (about a minute to wake) and has 0.1 CPU, so the
-    # simulation and memo are slow.
-    plan: 0.5c-512mb
+    # Free for now: 512 MB (enough for one worker) and 0.1 CPU. It sleeps after 15 idle minutes,
+    # so the first visit after a quiet spell waits about a minute, and the simulation and memo
+    # are slower. For launch week switch to Starter, 0.5 CPU and never sleeps, about $7 a month:
+    # plan: 0.5c-512mb
+    plan: free
     region: frankfurt # closest Render region to Ireland; cannot be changed later
     dockerfilePath: ./Dockerfile
     healthCheckPath: /v1/health
