@@ -336,7 +336,13 @@ def simulate(
     cf -= in_extra * (extra_cost / extra_len)[:, None]
     cf += at_sale * (price_at_sale * (1 - deal.selling_costs_pct) - repay)[:, None]
 
-    irr_a = (1 + irr_many(cf)) ** 12 - 1 if with_irr else np.full(n, np.nan)
+    if with_irr:
+        irr_a = (1 + irr_many(cf)) ** 12 - 1
+        # a path that never gets money back has lost everything: -100%, not "no IRR", so
+        # the IRR percentiles and histogram count it instead of quietly dropping it
+        irr_a[(cf < 0).any(axis=1) & ~(cf > 0).any(axis=1)] = -1.0
+    else:
+        irr_a = np.full(n, np.nan)
     out_ = np.maximum(cf, 0).sum(axis=1)
     in_ = np.maximum(-cf, 0).sum(axis=1)
     multiple = np.divide(out_, in_, out=np.zeros(n), where=in_ > 0)
@@ -344,7 +350,10 @@ def simulate(
 
 
 def _expected_irr(cf: np.ndarray) -> float | None:
-    rate = irr_many(cf.mean(axis=0, keepdims=True))[0]
+    mean = cf.mean(axis=0, keepdims=True)
+    if (mean < 0).any() and not (mean > 0).any():
+        return -1.0  # nothing comes back on average: a total loss
+    rate = irr_many(mean)[0]
     return None if np.isnan(rate) else float((1 + rate) ** 12 - 1)
 
 
@@ -367,7 +376,9 @@ def run(inputs: SimInputs, terms: WaterfallTerms | None = None) -> dict[str, Any
     hist_edges = np.linspace(-0.6, 0.8, 29)
     hist, _ = np.histogram(np.clip(finite, -0.6, 0.8), bins=hist_edges)
     wf = waterfall_many(flex.cf, terms or WaterfallTerms())
-    lp_irr = (1 + irr_many(wf["lp_cf"])) ** 12 - 1
+    lp_cf = wf["lp_cf"]
+    lp_irr = (1 + irr_many(lp_cf)) ** 12 - 1
+    lp_irr[(lp_cf < 0).any(axis=1) & ~(lp_cf > 0).any(axis=1)] = -1.0  # LPs lost everything
     pref = (terms or WaterfallTerms()).pref_rate
     exp_flex, exp_fixed = _expected_irr(flex.cf), _expected_irr(fixed.cf)
     summary: dict[str, Any] = {

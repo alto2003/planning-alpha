@@ -88,3 +88,12 @@ def xirr(dates: Sequence[date], cashflows: ArrayLike) -> IRRResult:
 
 def annualise(rate: float | None, periods_per_year: int) -> float | None:
     return None if rate is None else (1.0 + rate) ** periods_per_year - 1.0
+
+
+def irr_or_total_loss(cashflows: ArrayLike, periods_per_year: int) -> float | None:
+    """Annual IRR, with a total loss (money in, nothing back) reported as -100% rather than
+    as no answer. None only when there is no investment at all or no root exists."""
+    cf = np.asarray(cashflows, dtype=float)
+    if (cf < 0).any() and not (cf > 0).any():
+        return -1.0
+    return annualise(irr(cf).rate, periods_per_year)

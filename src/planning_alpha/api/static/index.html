@@ -129,6 +129,9 @@
           <option value="pending">Waiting</option>
           <option value="granted">Granted</option>
           <option value="refused">Refused</option>
+          <option value="split">Part granted</option>
+          <option value="withdrawn">Withdrawn</option>
+          <option value="invalid">Invalid</option>
           <option value="unrecorded">No decision on record</option>
         </select>
         <select id="site-sort" aria-label="Sort">
@@ -152,6 +155,7 @@
         <h1 id="site-title">Loading sites…</h1>
         <div class="chips" id="site-chips"></div>
         <div class="chips fact-chips" id="site-facts"></div>
+        <p class="site-note" id="site-note" hidden></p>
       </div>
 
       <section class="hero glass strong" aria-label="Deal calculator">

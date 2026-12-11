@@ -121,7 +121,19 @@ const S = {
   seq: { under: 0, sim: 0, bid: 0, sites: 0 },
   firstDraw: true,
   reportLoaded: false,
+  sizing: null,      // how the deal was sized to the current site, from the server
+  edited: false,     // the user changed a deal term since the site was picked
+  picked: false,     // the user picked a site before the default one finished loading
+  queued: null,      // a site sent from the atlas before the app finished starting
 };
+
+/* The atlas can send a site before boot() has finished (slow first load). Catch it now and
+   handle it once the app is ready, so a click is never lost. */
+addEventListener("pa:underwrite", (e) => {
+  S.picked = true;
+  if (!S.req) { S.queued = { detail: e.detail }; return; }
+  underwriteFromAtlas(e.detail);
+});
 
 /* ------------------------------------------------------------------ theme */
 const THEME_KEY = "pa-theme";
@@ -444,6 +456,7 @@ function onField(inp) {
   inp.setAttribute("aria-invalid", String(bad));
   if (bad) { status(`Check "${inp.closest(".field").querySelector("label").textContent}".`); return; }
   setPath(S.req, inp.dataset.k, v);
+  markEdited();
   status("");
   refresh();
 }
@@ -514,6 +527,9 @@ function renderSites() {
 function selectSite(id) {
   S.site = id ? S.sites.find((s) => s.app_id === id) || S.site : null;
   S.req.site_id = id;
+  S.req.size_to_site = Boolean(id);
+  S.sizing = null;
+  S.edited = false;
   S.req.council = id ? null : ($("#site-council").value || null);
   $$(".site-row[data-id]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.id === id)));
   $("#custom-site").setAttribute("aria-current", String(!id));
@@ -532,12 +548,35 @@ function renderSiteHead() {
     $("#site-facts").innerHTML = "";
     return;
   }
-  $("#site-meta").textContent = `${s.council}, reference ${s.app_id.split("/").pop()}`;
+  // ids are "<planning authority>/<application number>", and the number itself can contain
+  // slashes (e.g. WEBPWSDZ5859/25): keep everything after the authority
+  const ref = s.app_id.slice(s.app_id.indexOf("/") + 1);
+  $("#site-meta").textContent = s.app_id.startsWith("SHD/")
+    ? `${s.council}, An Bord Pleanála case ${ref}`
+    : `${s.council}, reference ${ref}`;
   const text = s.description.charAt(0).toUpperCase() + s.description.slice(1);
   $("#site-title").textContent = text.length > 150 ? `${text.slice(0, 147).trim()}…` : text;
   const chips = [`${fmt.int(s.units)} homes`, `Lodged ${fmt.date(s.received)}`, STATUS_WORDS[s.status] || s.status];
   if (s.source === "shd") chips.push("Fast-track SHD");
   $("#site-chips").innerHTML = chips.map((c) => `<span class="chip">${esc(c)}</span>`).join("");
+  renderSiteNote();
+}
+
+const DECIDED_WORDS = { granted: "granted", refused: "refused", split: "partly granted", withdrawn: "withdrawn", invalid: "ruled invalid", unrecorded: "has no decision on record" };
+function renderSiteNote() {
+  const el = $("#site-note"), s = S.site, z = S.sizing;
+  if (!S.req.site_id || !s) { el.hidden = true; return; }
+  const parts = [];
+  if (s.status && s.status !== "pending") {
+    const word = DECIDED_WORDS[s.status] || s.status;
+    parts.push(`This application was ${word === "has no decision on record" ? "lodged but " + word : word}. The numbers price a new application like it, at the odds the model gives at filing.`);
+  }
+  if (z) {
+    parts.push(`Deal sized to ${fmt.int(z.units)} homes at ${fmt.eur(z.value_per_home)} of site value a home with planning (${z.region}, SCSI build-cost data)${S.edited ? ", then your edits" : ""}. Change any term on the right.`);
+  }
+  el.textContent = parts.join(" ");
+  el.title = z ? z.source : "";
+  el.hidden = !parts.length;
 }
 
 /* ------------------------------------------------------------------ analysis */
@@ -550,8 +589,18 @@ const refresh = debounce(async () => {
   try {
     const u = await api("/v1/underwrite", { method: "POST", body: JSON.stringify(S.req), signal: underCtl.signal });
     if (seq !== S.seq.under) return;
+    if (u.sizing) {
+      const z = u.sizing;
+      Object.assign(S.req.deal, z.deal);
+      Object.assign(S.req.options, z.options);
+      S.req.value_approved = z.value_approved;
+      S.req.value_refused = z.value_refused;
+      S.sizing = z;
+    }
+    S.req.size_to_site = false;
     S.under = u;
     renderUnder();
+    renderSiteNote();
     runSim();
   } catch (e) {
     if (e.name === "AbortError") return;
@@ -944,6 +993,7 @@ async function uploadXlsx(file) {
   try {
     const out = await api("/v1/upload-assumptions", { method: "POST", body });
     S.req.deal = { ...S.req.deal, ...out.deal };
+    markEdited();
     S.req.value_approved = out.value_approved;
     S.req.value_refused = out.value_refused;
     S.req.waterfall = out.waterfall;
@@ -1004,6 +1054,7 @@ async function boot() {
   $("#site-list").addEventListener("click", (e) => {
     const b = e.target.closest(".site-row[data-id]");
     if (b) {
+      S.picked = true;
       selectSite(b.dataset.id);
       if (innerWidth <= 920) $("#main").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth" });
     }
@@ -1011,7 +1062,7 @@ async function boot() {
   $("#custom-site").addEventListener("click", () => selectSite(null));
   $("#calc-price").addEventListener("input", (e) => {
     const v = parse("eur", e.target.value);
-    if (v >= 100000 && v <= 5e9) { S.req.deal.price = v; syncFormPartial(); refresh(); }
+    if (v >= 100000 && v <= 5e9) { S.req.deal.price = v; markEdited(); syncFormPartial(); refresh(); }
   });
   $("#calc-price").addEventListener("blur", (e) => { e.target.value = Math.round(S.req.deal.price).toLocaleString("en-IE"); });
   $("#calc-target").addEventListener("input", (e) => {
@@ -1023,6 +1074,7 @@ async function boot() {
       const ratio = S.under.max_bid / S.req.deal.price;
       S.req.deal.price = S.under.max_bid;
       S.req.deal.acquisition_costs = Math.round(S.req.deal.acquisition_costs * ratio);
+      markEdited();
       syncForm();
       refresh();
       toast("Price set to the max bid. Stamp duty and fees scaled with it.");
@@ -1031,7 +1083,9 @@ async function boot() {
   $("#rerun").addEventListener("click", () => { S.req.seed = Math.floor(Math.random() * 1e9); runSim(); });
   $("#reset-terms").addEventListener("click", () => {
     const keep = { site_id: S.req.site_id, council: S.req.council };
-    S.req = { ...JSON.parse(JSON.stringify(S.defaults)), ...keep, paths: 3000 };
+    S.req = { ...JSON.parse(JSON.stringify(S.defaults)), ...keep, paths: 3000, size_to_site: Boolean(keep.site_id) };
+    S.sizing = null;
+    S.edited = false;
     S.oddsMode = "model";
     syncForm();
     refresh();
@@ -1073,21 +1127,33 @@ async function boot() {
   showView(["underwrite", "models", "method"].includes(view) ? view : "atlas", { instant: true });
   document.fonts?.ready.then(() => placeTabPill(true));
   addEventListener("resize", debounce(() => placeTabPill(true), 100));
-  addEventListener("pa:underwrite", (e) => {
-    const s = e.detail;
-    if (s) {
-      if (!S.sites.some((x) => x.app_id === s.app_id)) { S.sites.unshift(s); renderSites(); }
-      S.site = s;
-      selectSite(s.app_id);
-    }
-    showView("underwrite");
-  });
+  if (S.queued) { const q = S.queued; S.queued = null; underwriteFromAtlas(q.detail); }
 
-  // first site: the newest scheme still waiting for a decision, if any
+  // first site: the newest scheme still waiting for a decision, unless the user already
+  // picked one from the atlas while this was loading
   $("#site-status").value = "pending";
   await loadSites();
   if (!S.sites.length) { $("#site-status").value = "all"; await loadSites(); }
+  if (S.picked) {
+    if (S.site && !S.sites.some((x) => x.app_id === S.site.app_id)) { S.sites.unshift(S.site); renderSites(); }
+    return;
+  }
   if (S.sites.length) selectSite(S.sites[0].app_id); else selectSite(null);
+}
+
+function underwriteFromAtlas(s) {
+  if (s) {
+    if (!S.sites.some((x) => x.app_id === s.app_id)) { S.sites.unshift(s); renderSites(); }
+    S.site = s;
+    selectSite(s.app_id);
+  }
+  showView("underwrite");
+}
+
+/* The user changed a money term: their value wins over a site sizing still on its way. */
+function markEdited() {
+  S.req.size_to_site = false;
+  if (S.sizing && !S.edited) { S.edited = true; renderSiteNote(); }
 }
 
 function syncFormPartial() {

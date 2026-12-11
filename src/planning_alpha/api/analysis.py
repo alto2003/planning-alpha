@@ -17,6 +17,7 @@ from planning_alpha.engine.deal import (
     probability_weighted,
     run_deal,
 )
+from planning_alpha.engine.irr import irr_or_total_loss
 from planning_alpha.engine.simulate import (
     OptionTerms,
     SimInputs,
@@ -48,6 +49,11 @@ class DealRequest(BaseModel):
         description="Sell at lodging + expected decision + months to sell, instead of the "
         "fixed hold in the deal terms",
     )
+    size_to_site: bool = Field(
+        default=False,
+        description="Replace the money terms with ones sized to the chosen site's homes "
+        "(see size_terms); the sized terms come back in the answer",
+    )
 
     @model_validator(mode="after")
     def _monthly(self) -> DealRequest:
@@ -56,6 +62,90 @@ class DealRequest(BaseModel):
         if self.deal.price > 5e9:
             raise ValueError("price above €5bn: check the units")
         return self
+
+
+# ------------------------------------------------------------------ sizing a deal to a site
+# Site value with planning, per home. SCSI, The Real Cost of New Housing Delivery 2023: land
+# and acquisition are about 13% of the cost of delivering a home, which is EUR 461k in the
+# Greater Dublin Area and EUR 354k in the North-West, so about EUR 60k and EUR 46k a home.
+# Its 2025 apartment report puts site cost at up to EUR 65k a unit, in the same range.
+GDA_COUNCILS = frozenset(
+    {
+        "Dublin City Council",
+        "Dun Laoghaire Rathdown County Council",
+        "Fingal County Council",
+        "South Dublin County Council",
+        "Kildare County Council",
+        "Meath County Council",
+        "Wicklow County Council",
+    }
+)
+SITE_VALUE_PER_HOME = {"Greater Dublin Area": 60_000.0, "Rest of Ireland": 46_000.0}
+SIZING_SOURCE = (
+    "SCSI, The Real Cost of New Housing Delivery 2023: land is about 13% of the cost of a "
+    "new home (EUR 461k in the Greater Dublin Area, EUR 354k in the North-West)."
+)
+# Appeal and redesign costs scale too, but never below these (fees and reports still cost).
+OPTION_COST_FLOOR = {"appeal_cost": 25_000.0, "redesign_cost": 50_000.0}
+
+
+def size_terms(req: DealRequest, units: int, council: str) -> tuple[DealRequest, dict[str, Any]]:
+    """The default deal scaled to a site: value with planning = homes x site value per home,
+    and every other money term (price, fees, planning spend, value if refused, appeal and
+    redesign costs) keeps its ratio to that value in the default deal. Loan terms, timing,
+    target return and odds stay as the user set them, and so do construction costs."""
+    region = "Greater Dublin Area" if council in GDA_COUNCILS else "Rest of Ireland"
+    per_home = SITE_VALUE_PER_HOME[region]
+    base = DealRequest()
+    value = float(units) * per_home
+    k = value / base.value_approved
+
+    def money(v: float) -> float:
+        return float(max(1_000.0, round(v * k, -3)))
+
+    deal = req.deal.model_copy(
+        update={
+            "price": money(base.deal.price),
+            "acquisition_costs": money(base.deal.acquisition_costs),
+            "planning_spend": money(base.deal.planning_spend),
+        }
+    )
+    options = req.options.model_copy(
+        update={
+            key: max(floor, round(getattr(base.options, key) * k, -3))
+            for key, floor in OPTION_COST_FLOOR.items()
+        }
+    )
+    sized = req.model_copy(
+        update={
+            "deal": deal,
+            "options": options,
+            "value_approved": money(base.value_approved),
+            "value_refused": money(base.value_refused),
+            "size_to_site": False,
+        }
+    )
+    info = {
+        "units": int(units),
+        "region": region,
+        "value_per_home": per_home,
+        "source": SIZING_SOURCE,
+        "deal": {k_: getattr(deal, k_) for k_ in ("price", "acquisition_costs", "planning_spend")},
+        "value_approved": sized.value_approved,
+        "value_refused": sized.value_refused,
+        "options": {key: getattr(options, key) for key in OPTION_COST_FLOOR},
+    }
+    return sized, info
+
+
+def resolve_request(state: AppState, req: DealRequest) -> tuple[DealRequest, dict[str, Any] | None]:
+    """The request every calculation should use: sized to the site when it asks to be."""
+    if not (req.size_to_site and req.site_id):
+        return req, None
+    site = state.site(req.site_id)
+    if site is None:
+        raise KeyError(req.site_id)
+    return size_terms(req, int(site["units"]), str(site["council"]))
 
 
 class UnknownCouncilError(KeyError):
@@ -159,11 +249,12 @@ def _case(result: Any) -> dict[str, Any]:
         "equity_out": round(result.equity_out, 0),
         "profit": round(result.equity_out - result.equity_in, 0),
         "multiple": round(result.multiple, 4),
-        "irr": None if result.irr_annual is None else round(result.irr_annual, 4),
+        "irr": _round(_irr(result)),
     }
 
 
 def underwrite(state: AppState, req: DealRequest) -> dict[str, Any]:
+    req, sizing = resolve_request(state, req)
     planning = _site_block(state, req)
     deal = effective_deal(req, planning)
     p = planning["p_approval"]
@@ -178,9 +269,7 @@ def underwrite(state: AppState, req: DealRequest) -> dict[str, Any]:
     wf = run_waterfall(
         approved.ledger["equity_in"], approved.ledger["equity_out"], req.waterfall, 12
     )
-    delays = {
-        f"{m}m": _round(run_deal(deal.delayed(m), req.value_approved).irr_annual) for m in (6, 12)
-    }
+    delays = {f"{m}m": _round(_irr(run_deal(deal.delayed(m), req.value_approved))) for m in (6, 12)}
     out: dict[str, Any] = {
         "planning": planning,
         "deal": {
@@ -212,12 +301,16 @@ def underwrite(state: AppState, req: DealRequest) -> dict[str, Any]:
         },
     }
     out["effective_deal"] = deal.model_dump()
+    out["values"] = {"approved": req.value_approved, "refused": req.value_refused}
+    out["sizing"] = sizing
     out["headline"] = _headline(out)
     return out
 
 
 def simulate_deal(state: AppState, req: DealRequest, with_bid: bool = True) -> dict[str, Any]:
+    req, sizing = resolve_request(state, req)
     base = underwrite(state, req)
+    base["sizing"] = sizing
     planning = base["planning"]
     si = SimInputs(
         deal=req.deal,
@@ -240,6 +333,12 @@ def simulate_deal(state: AppState, req: DealRequest, with_bid: bool = True) -> d
     base["simulation"] = sim
     base["headline"] = _headline(base)
     return base
+
+
+def _irr(result: Any) -> float | None:
+    """IRR of a deal or weighted result, -100% when it loses everything."""
+    cf = result.expected_cf if hasattr(result, "expected_cf") else result.equity_cf
+    return irr_or_total_loss(cf, result.periods_per_year)
 
 
 def _round(v: float | None) -> float | None:

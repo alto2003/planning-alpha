@@ -197,6 +197,28 @@ def _shd_rows(df: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+# Which record to keep when a feed lists the same application more than once (it happens
+# for sites drawn as several parts): a decided outcome beats "waiting", which beats "no
+# decision on record"; then the most recent decision; then the first listed.
+_OUTCOME_RANK = {"pending": 1, "unrecorded": 2}
+
+
+def one_row_per_application(rows: pd.DataFrame) -> pd.DataFrame:
+    """Drop repeated app_ids, keeping the most informative record for each."""
+    if not rows["app_id"].duplicated().any():
+        return rows
+    order = rows.assign(
+        _rank=rows["final_outcome"].map(_OUTCOME_RANK).fillna(0),
+        _decided=pd.to_datetime(
+            rows.get("council_decision_date", pd.NaT),
+            utc=True,
+        ),
+        _pos=np.arange(len(rows)),
+    ).sort_values(["_rank", "_decided", "_pos"], ascending=[True, False, True])
+    kept = order.drop_duplicates("app_id", keep="first").sort_values("_pos")
+    return rows.loc[kept.index]
+
+
 def _final_outcome(rows: pd.DataFrame) -> pd.DataFrame:
     appeal_final = rows["appealed"] & rows["appeal_outcome"].isin(FINAL)
     council_final = rows["council_outcome"].isin(FINAL)
@@ -363,6 +385,7 @@ def build_features(
     rows = _final_outcome(rows.reset_index(drop=True))
     stale = (rows["final_outcome"] == "pending") & (rows["received"] < snapshot - STALE_AFTER)
     rows.loc[stale, "final_outcome"] = "unrecorded"
+    rows = one_row_per_application(rows).reset_index(drop=True)
     rows = _text_flags(rows)
     rows["post_reform"] = (rows["received"] >= REFORM_DATE).astype(int)
     rows["source_shd"] = (rows["source"] == "shd").astype(int)

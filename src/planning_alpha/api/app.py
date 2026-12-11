@@ -29,13 +29,20 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from planning_alpha import __version__
-from planning_alpha.api.analysis import DealRequest, UnknownCouncilError, simulate_deal, underwrite
+from planning_alpha.api.analysis import (
+    DealRequest,
+    UnknownCouncilError,
+    resolve_request,
+    simulate_deal,
+    underwrite,
+)
 from planning_alpha.api.labels import FEATURE_LABELS, GLOSSARY
 from planning_alpha.api.memo import build_memo
 from planning_alpha.api.state import AppState, load_state
 from planning_alpha.api.workbook import WorkbookError, read_assumptions
 from planning_alpha.config import REPO_ROOT
 from planning_alpha.engine.deal import DealInputs, Scenario, probability_weighted
+from planning_alpha.engine.irr import irr_or_total_loss
 from planning_alpha.engine.simulate import SimInputs, max_price_simulated, priced
 from planning_alpha.examples import MONTHLY
 
@@ -276,7 +283,7 @@ def sites(
     q: str = Query(default="", max_length=100),
     council: str = Query(default="", max_length=100),
     status: str = Query(
-        default="all", pattern="^(all|pending|granted|refused|split|withdrawn|unrecorded)$"
+        default="all", pattern="^(all|pending|granted|refused|split|withdrawn|invalid|unrecorded)$"
     ),
     min_units: int = Query(default=10, ge=0, le=10_000),
     sort: str = Query(default="recent", pattern="^(recent|odds_high|odds_low|size)$"),
@@ -315,7 +322,7 @@ def site_detail(app_id: str) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- deals
-def _run(fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+def _run[T](fn: Callable[[], T]) -> T:
     try:
         return fn()
     except UnknownCouncilError as exc:
@@ -331,15 +338,17 @@ def underwrite_endpoint(req: DealRequest) -> dict[str, Any]:
     s = state()
     out = _run(lambda: underwrite(s, req))
     p = out["planning"]["p_approval"]
+    values = out["values"]  # the values actually used (sized to the site if asked)
     scen = [
-        Scenario(name="approval", probability=p, sale_price=req.value_approved),
-        Scenario(name="refusal", probability=1 - p, sale_price=req.value_refused),
+        Scenario(name="approval", probability=p, sale_price=values["approved"]),
+        Scenario(name="refusal", probability=1 - p, sale_price=values["refused"]),
     ]
     curve = []
     deal = DealInputs(**out["effective_deal"])
     for share in np.linspace(0.5, 1.5, 21):
         trial = priced(deal, deal.price * float(share))
-        irr = probability_weighted(trial, scen).irr_annual
+        w = probability_weighted(trial, scen)
+        irr = irr_or_total_loss(w.expected_cf, w.periods_per_year)
         curve.append(
             {"price": round(trial.price, 0), "irr": None if irr is None else round(irr, 4)}
         )
@@ -356,6 +365,7 @@ def simulate_endpoint(req: DealRequest) -> dict[str, Any]:
 @app.post("/v1/max-price")
 def max_price_endpoint(req: DealRequest) -> dict[str, Any]:
     s = state()
+    req, _ = _run(lambda: resolve_request(s, req))
     base = _run(lambda: underwrite(s, req))
     pl = base["planning"]
     si = SimInputs(

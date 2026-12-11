@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from planning_alpha.api import app as app_module
-from planning_alpha.api.analysis import expected_decision_months
+from planning_alpha.api.analysis import DealRequest, expected_decision_months
 from planning_alpha.build import build_all
 from planning_alpha.config import REPO_ROOT
 from planning_alpha.examples import MONTHLY
@@ -264,3 +264,80 @@ def test_index_links_are_versioned_and_cached(client: TestClient) -> None:
     assert "immutable" in client.get(css.group(1)).headers["cache-control"]
     assert client.get("/static/app.js").headers["cache-control"] == "public, max-age=3600"
     assert 'href="/static/fonts/MonaSans-latin-var.woff2"' in page.text  # matches the CSS url
+
+
+# ------------------------------------------------------------------ sizing a deal to a site
+def test_size_terms_scales_money_and_keeps_everything_else() -> None:
+    from planning_alpha.api.analysis import (
+        OPTION_COST_FLOOR,
+        SITE_VALUE_PER_HOME,
+        DealRequest,
+        size_terms,
+    )
+
+    base = DealRequest()
+    custom = base.model_copy(
+        update={
+            "target_irr": 0.2,
+            "deal": base.deal.model_copy(update={"ltv": 0.5, "interest_rate": 0.08}),
+        }
+    )
+    sized, info = size_terms(custom, 1000, "Dublin City Council")
+    value = 1000 * SITE_VALUE_PER_HOME["Greater Dublin Area"]
+    k = value / base.value_approved
+    assert info["region"] == "Greater Dublin Area"
+    assert sized.value_approved == value
+    assert sized.value_refused == round(base.value_refused * k, -3)
+    assert sized.deal.price == round(base.deal.price * k, -3)
+    assert sized.deal.acquisition_costs == round(base.deal.acquisition_costs * k, -3)
+    assert sized.deal.planning_spend == round(base.deal.planning_spend * k, -3)
+    assert sized.options.appeal_cost == round(base.options.appeal_cost * k, -3)
+    # untouched: loan terms, target, timing, construction, size flag cleared
+    assert (sized.deal.ltv, sized.deal.interest_rate, sized.target_irr) == (0.5, 0.08, 0.2)
+    assert sized.deal.planning_spend_end == base.deal.planning_spend_end
+    assert sized.deal.construction_cost == base.deal.construction_cost
+    assert sized.size_to_site is False
+    small, info_small = size_terms(base, 10, "Leitrim County Council")
+    assert info_small["region"] == "Rest of Ireland"
+    assert small.value_approved == 10 * SITE_VALUE_PER_HOME["Rest of Ireland"]
+    assert small.options.appeal_cost == OPTION_COST_FLOOR["appeal_cost"]
+    assert small.options.redesign_cost == OPTION_COST_FLOOR["redesign_cost"]
+
+
+def test_sized_underwrite_matches_explicit_terms(client: TestClient, site_id: str) -> None:
+    sized = client.post("/v1/underwrite", json=_deal(site_id=site_id, size_to_site=True)).json()
+    z = sized["sizing"]
+    site = client.get(f"/v1/sites/{site_id}").json()
+    assert z["units"] == site["units"]
+    assert z["value_approved"] == z["units"] * z["value_per_home"]
+    explicit = MONTHLY.model_dump() | z["deal"]
+    body = _deal(
+        site_id=site_id,
+        deal=explicit,
+        value_approved=z["value_approved"],
+        value_refused=z["value_refused"],
+        options={**DealRequest().options.model_dump(), **z["options"]},
+    )
+    plain = client.post("/v1/underwrite", json=body).json()
+    assert plain["sizing"] is None
+    assert plain["cases"] == sized["cases"]
+    assert plain["max_bid"] == sized["max_bid"]
+    assert plain["price_curve"] == sized["price_curve"]
+    assert sized["values"] == {"approved": z["value_approved"], "refused": z["value_refused"]}
+    # the curve point at the deal's own price is the weighted IRR shown in the calculator
+    at_price = [c for c in sized["price_curve"] if c["price"] == sized["deal"]["price"]]
+    assert at_price
+    assert at_price[0]["irr"] == pytest.approx(sized["cases"]["weighted"]["irr"], abs=1e-4)
+    sim_a = client.post("/v1/simulate", json=_deal(site_id=site_id, size_to_site=True)).json()
+    sim_b = client.post("/v1/simulate", json=body).json()
+    assert sim_a["simulation"] == sim_b["simulation"]
+    bid_a = client.post("/v1/max-price", json=_deal(site_id=site_id, size_to_site=True)).json()
+    bid_b = client.post("/v1/max-price", json=body).json()
+    assert bid_a == bid_b
+
+
+def test_sizing_needs_a_known_site(client: TestClient) -> None:
+    r = client.post("/v1/underwrite", json=_deal(site_id="no/such/site", size_to_site=True))
+    assert r.status_code == 404
+    custom = client.post("/v1/underwrite", json=_deal(size_to_site=True)).json()
+    assert custom["sizing"] is None  # no site: nothing to size to

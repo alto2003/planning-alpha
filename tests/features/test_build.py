@@ -242,3 +242,28 @@ def test_old_schemes_with_no_decision_are_unrecorded_not_waiting() -> None:
     unrec = rows["final_outcome"] == "unrecorded"
     assert rows.loc[unrec, "duration_months"].isna().all()
     assert fb.card["waiting_rows"] == int((rows["final_outcome"] == "pending").sum())
+
+
+def test_one_row_per_application_keeps_the_most_informative_record() -> None:
+    import pandas as pd
+
+    from planning_alpha.features.build import one_row_per_application
+
+    rows = pd.DataFrame(
+        {
+            "app_id": ["A", "A", "B", "C", "C", "C"],
+            "final_outcome": ["pending", "granted", "refused", "unrecorded", "pending", "refused"],
+            "council_decision_date": pd.to_datetime(
+                [None, "2024-01-01", "2023-01-01", None, None, "2022-05-01"], utc=True
+            ),
+            "units": [10, 10, 20, 30, 30, 30],
+        }
+    )
+    out = one_row_per_application(rows)
+    assert list(out["app_id"]) == ["A", "B", "C"]
+    assert dict(zip(out["app_id"], out["final_outcome"], strict=True)) == {
+        "A": "granted",
+        "B": "refused",
+        "C": "refused",
+    }
+    assert one_row_per_application(out) is out  # nothing to drop: returned as is

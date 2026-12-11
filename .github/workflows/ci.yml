@@ -29,6 +29,26 @@ jobs:
       - name: Tests
         run: pytest --cov --cov-report=term-missing
 
+  browser:
+    # Every flow in a real Chromium against a real server: atlas hit-testing, cards, the site
+    # list, every deal term, downloads, themes, mobile. Fails on any console error.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: |
+          pip install -e ".[dev,e2e]"
+          python -m playwright install --with-deps chromium
+      - name: Browser tests
+        env:
+          PA_E2E: "1"
+        run: pytest tests/e2e
+
   container:
     # Builds the production image and checks it starts and serves the app.
     runs-on: ubuntu-latest

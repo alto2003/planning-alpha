@@ -320,14 +320,29 @@ function locate(mx, my) {
   if (!lines.length) return null;
   const xKm = (mx - view.ox) / view.scale;
   if (xKm < bbox.minX || xKm > bbox.maxX) return null;
-  // the visible ridge under the pointer is the front-most line whose curve is at or above it
-  let best = null;
-  for (let j = 0; j < lines.length; j++) {
-    const y = curveY(j, xKm);
+  const ys = lines.map((_, j) => curveY(j, xKm));
+  const base = (j) => syBase(lines[j].y);
+  // Ridges are drawn back (north, j = 0) to front (south) and each one hides what is behind
+  // it. So the visible ridge under the pointer is the front-most one whose silhouette (from
+  // its curve down to its baseline) contains the pointer, give or take 3 px for thin lines.
+  for (let j = lines.length - 1; j >= 0; j--) {
+    const y = ys[j];
     if (y == null) continue;
-    if (Math.abs(y - my) <= 7 || (best && y <= my && y >= my - 14)) best = { j, x: xKm, y: lines[j].y };
+    if (my >= y - 3 && my <= base(j) + 2) return { j, x: xKm, y: lines[j].y };
   }
-  return best;
+  // In a gap between lines: the nearest curve that is not hidden behind a nearer ridge.
+  const hidden = (j, y) => {
+    for (let k = j + 1; k < lines.length; k++) if (ys[k] != null && ys[k] < y - 1 && base(k) + 1 >= y) return true;
+    return false;
+  };
+  let best = null, bestD = 8;
+  for (let j = 0; j < lines.length; j++) {
+    const y = ys[j];
+    if (y == null) continue;
+    const d = Math.abs(y - my);
+    if (d < bestD && !hidden(j, y)) { best = j; bestD = d; }
+  }
+  return best == null ? null : { j: best, x: xKm, y: lines[best].y };
 }
 
 function areaRows(pt) {
@@ -411,8 +426,16 @@ function select(pt) {
       <span class="acl-m"><span>${int(r[4])} homes</span><span>${esc(STATUS_WORDS[map.statuses[r[6]]] || "")}</span><span class="acl-p"><i style="--w:${Math.round(r[5] * 100)}%"></i>${pct(r[5])}${r[11] ? `<b class="live-tag" title="Updated after the council asked for further information">live</b>` : ""}</span></span>
     </button></li>`;
   }).join("") + (idx.length > 8 ? `<li class="acl-more">and ${idx.length - 8} more in Underwrite</li>` : "");
+  const go = document.getElementById("ac-go");
+  go.textContent = map.statuses[map.rows[bestRow(idx)][6]] === "pending" ? "Underwrite the largest waiting scheme" : "Underwrite the largest scheme";
   card.hidden = false;
   schedule();
+}
+
+/* The scheme the card's main button opens: the largest one still waiting for a decision,
+   because that is where planning risk is live; the largest of all if none is waiting. */
+function bestRow(idx) {
+  return idx.find((i) => map.statuses[map.rows[i][6]] === "pending") ?? idx[0];
 }
 
 function underwriteRow(ri) {
@@ -473,8 +496,8 @@ async function boot() {
     const b = e.target.closest("[data-row]");
     if (b) underwriteRow(+b.dataset.row);
   });
-  document.getElementById("ac-go").addEventListener("click", () => { if (selected?.rows?.length) underwriteRow(selected.rows[0]); });
-  document.getElementById("atlas-start").addEventListener("click", () => underwriteRow(selected?.rows?.length ? selected.rows[0] : -1));
+  document.getElementById("ac-go").addEventListener("click", () => { if (selected?.rows?.length) underwriteRow(bestRow(selected.rows)); });
+  document.getElementById("atlas-start").addEventListener("click", () => underwriteRow(selected?.rows?.length ? bestRow(selected.rows) : -1));
   document.querySelectorAll("[data-atlas-filter]").forEach((b) => b.addEventListener("click", () => setFilter(b.dataset.atlasFilter)));
   addEventListener("keydown", (e) => { if (e.key === "Escape") select(null); });
 
@@ -486,6 +509,22 @@ async function boot() {
     else tipEl.hidden = true;
   });
 }
+
+/* Read-only hooks for the browser tests (hit-testing against a pixel ID buffer, card
+   totals). Nothing in the app uses them. */
+window.__atlasTest = {
+  ready: () => Boolean(map && lines.length && reveal >= 1),
+  view: () => ({ ...view }),
+  lines: () => lines.map((L) => ({ y: L.y, intervals: L.intervals })),
+  curve: (j, xKm) => curveY(j, xKm),
+  base: (j) => syBase(lines[j].y),
+  locate: (mx, my) => locate(mx, my),
+  selected: () => (selected ? { j: selected.j, x: selected.x, y: selected.y, rows: selected.rows?.length ?? 0 } : null),
+  peaks: () => peaks.map((p) => ({ x: sx(p.x), y: curveY(p.j, p.x), label: p.label })),
+  areaKm: AREA_KM,
+  stepKm: STEP_KM,
+  bbox: () => ({ ...bbox }),
+};
 
 boot().catch((err) => {
   console.error(err);

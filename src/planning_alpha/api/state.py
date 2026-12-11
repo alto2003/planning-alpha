@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from planning_alpha.build import build_all
+from planning_alpha.features.build import one_row_per_application
 from planning_alpha.models import registry
 from planning_alpha.models.approval import ApprovalModel
 from planning_alpha.models.timing import TimingModel
@@ -74,10 +75,12 @@ def load_state(root: Path | None = None) -> AppState:
             root = Path(tempfile.mkdtemp(prefix="pa-artifacts-"))
         build_all(None, root, synthetic=True)
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    scores = pd.read_parquet(root / "site_scores.parquet").set_index("app_id", drop=False)
-    features = pd.read_parquet(root / "features" / "features.parquet").set_index(
-        "app_id", drop=False
-    )
+    # One row per application, even if an older build let a repeated feed record through:
+    # a repeated id would make every lookup of that scheme ambiguous.
+    scores = one_row_per_application(pd.read_parquet(root / "site_scores.parquet"))
+    features = one_row_per_application(pd.read_parquet(root / "features" / "features.parquet"))
+    scores = scores.set_index("app_id", drop=False)
+    features = features.set_index("app_id", drop=False)
     approval, a_card = registry.load("approval", root / "models")
     timing, t_card = registry.load("timing", root / "models")
     state = AppState(root, manifest, scores, features, approval, timing, a_card, t_card)

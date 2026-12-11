@@ -16,7 +16,7 @@ Updated after every finished step. If a session stops, start here.
 | 8 | Dockerfile, release + Cloud Run deploy workflow, docs, CHANGELOG | `Dockerfile`, `deploy.yml`, `docs/` |
 
 ## 📊 Real data (artifacts branch, models 20261210-194239)
-- 10,508 schemes of 10+ homes, 836,989 homes, 31 councils.
+- 10,463 schemes of 10+ homes, 831,597 homes, 31 councils (10,508 rows before removing 45 repeated feed records).
 - **Waiting = no decision yet and lodged in the last 3 years: 917 schemes, 56,391 homes.** 1,674 older schemes with no decision on record are shown as "No decision on record" (council data gaps, some from 2005), not as waiting.
 - **Approval at filing:** text-aware logistic. Test AUC 0.693 (baseline 0.673), Brier 0.123, average band miss 1.5 pts (largest 5.2). Backtest: 81% predicted vs 83% actual.
 - **Live odds** (further information requested): test AUC 0.743. 348 waiting schemes have live odds.

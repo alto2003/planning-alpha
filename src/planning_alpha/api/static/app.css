@@ -313,6 +313,7 @@ select:focus, .field input:focus { outline: 0; border-color: var(--gorse); box-s
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .fact-chips:empty { display: none; }
 .chips.fact-chips { margin-top: 6px; }
+.site-note { margin-top: 10px; max-width: 70ch; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
 .chip.fact { background: transparent; border-style: dashed; }
 .chip { font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: var(--hover); border: 1px solid var(--rule); color: var(--ink-2); }
 
