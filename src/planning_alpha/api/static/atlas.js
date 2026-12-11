@@ -446,6 +446,8 @@ async function boot() {
   map = m;
   setBreaks();
   renderStats(m.summary);
+  document.getElementById("atlas-stats").classList.remove("loading");
+  document.getElementById("atlas-loading").classList.add("done");
   readColors();
   build();
   layout();
@@ -487,5 +489,6 @@ async function boot() {
 
 boot().catch((err) => {
   console.error(err);
+  document.getElementById("atlas-loading").classList.add("done");
   document.getElementById("atlas-fallback").hidden = false;
 });

@@ -71,27 +71,84 @@ class SimInputs(BaseModel):
 
 
 # ---------------------------------------------------------------------- vectorised maths
-def irr_many(cf: np.ndarray, iters: int = 90) -> np.ndarray:
-    """Monthly IRR for each row of cf (paths x months); NaN where flows never change sign."""
+def irr_many(cf: np.ndarray, tol: float = 1e-12) -> np.ndarray:
+    """Monthly IRR for each row of cf (paths x months); NaN where flows never change sign.
+
+    Bracketed root search: a few bisection steps to narrow [-99%, +100%] a month, then the
+    Illinois variant of false position, which keeps the bracket (so it finds the same root as
+    plain bisection) but converges in a handful of steps instead of ~90.
+    """
+    # Each path's value at its own last cash flow rather than at month 0: the same sign and
+    # roots for r > -100% (it is the NPV times a positive factor), but it neither overflows on
+    # long horizons nor underflows on short ones at the -99% end of the bracket.
     t = np.arange(cf.shape[1], dtype=float)
-    lo = np.full(cf.shape[0], -0.99)
-    hi = np.full(cf.shape[0], 1.0)
+    nonzero = cf != 0
+    last = np.where(nonzero.any(axis=1), cf.shape[1] - 1 - np.argmax(nonzero[:, ::-1], axis=1), 0)
+    left = np.maximum(last[:, None] - t[None, :], 0.0)
+
+    def value(r: np.ndarray, rows: np.ndarray | slice = slice(None)) -> np.ndarray:
+        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+            grow = np.exp(np.log1p(r)[:, None] * left[rows])
+            return np.asarray(np.einsum("ij,ij->i", cf[rows], grow))
 
     def npv(r: np.ndarray) -> np.ndarray:
-        with np.errstate(over="ignore", invalid="ignore"):
-            return np.asarray((cf / (1.0 + r)[:, None] ** t).sum(axis=1))
+        return value(r)
 
-    f_lo = npv(lo)
-    ok = (cf < 0).any(axis=1) & (cf > 0).any(axis=1) & (np.sign(f_lo) != np.sign(npv(hi)))
-    for _ in range(iters):
+    n = cf.shape[0]
+    lo = np.full(n, -0.99)
+    hi = np.full(n, 1.0)
+    f_lo, f_hi = npv(lo), npv(hi)
+    ok = (
+        (cf < 0).any(axis=1)
+        & (cf > 0).any(axis=1)
+        & np.isfinite(f_lo)
+        & np.isfinite(f_hi)
+        & (np.sign(f_lo) != np.sign(f_hi))
+    )
+    if not ok.any():
+        return np.full(n, np.nan)
+    lo, hi, f_lo, f_hi = lo[ok], hi[ok], f_lo[ok], f_hi[ok]
+    kept = np.flatnonzero(ok)
+
+    def npv_sub(r: np.ndarray, rows: np.ndarray) -> np.ndarray:
+        return value(r, kept[rows])
+
+    every = np.arange(len(lo))
+    for _ in range(12):  # bracket width 2 -> ~5e-4
         mid = (lo + hi) / 2
-        f_mid = npv(mid)
+        f_mid = npv_sub(mid, every)
         same = np.sign(f_mid) == np.sign(f_lo)
-        lo = np.where(same, mid, lo)
-        f_lo = np.where(same, f_mid, f_lo)
-        hi = np.where(same, hi, mid)
-    out = np.asarray((lo + hi) / 2, dtype=float)
-    out[~ok] = np.nan
+        lo, f_lo = np.where(same, mid, lo), np.where(same, f_mid, f_lo)
+        hi, f_hi = np.where(same, hi, mid), np.where(same, f_hi, f_mid)
+    side = np.zeros(len(lo), dtype=int)  # which end stayed put last step (Illinois halving)
+    for _ in range(60):
+        open_ = np.flatnonzero((hi - lo) > tol)
+        if not open_.size:
+            break
+        a, b, fa, fb = lo[open_], hi[open_], f_lo[open_], f_hi[open_]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            x = (a * fb - b * fa) / (fb - fa)
+        bad = ~np.isfinite(x) | (x <= a) | (x >= b)
+        x = np.where(bad, (a + b) / 2, x)
+        fx = npv_sub(x, open_)
+        exact = fx == 0
+        same = (np.sign(fx) == np.sign(fa)) & ~exact
+        # move the end on the same side as f(x); halve the other end's value if it stuck twice
+        new_lo = np.where(same | exact, x, a)
+        new_hi = np.where(same & ~exact, b, x)
+        new_flo = np.where(same | exact, fx, fa)
+        new_fhi = np.where(same & ~exact, fb, fx)
+        stuck_hi = same & (side[open_] == 1)
+        stuck_lo = ~same & ~exact & (side[open_] == -1)
+        new_fhi = np.where(stuck_hi, new_fhi / 2, new_fhi)
+        new_flo = np.where(stuck_lo, new_flo / 2, new_flo)
+        side[open_] = np.where(same, 1, np.where(exact, 0, -1))
+        lo[open_], hi[open_], f_lo[open_], f_hi[open_] = new_lo, new_hi, new_flo, new_fhi
+        # a converged-by-value row closes its bracket
+        hit = open_[exact]
+        hi[hit] = lo[hit]
+    out = np.full(n, np.nan)
+    out[ok] = (lo + hi) / 2
     return out
 
 
@@ -194,7 +251,13 @@ def _choose(inputs: SimInputs, month: int) -> int:
     return best
 
 
-def simulate(inputs: SimInputs, policy: Literal["flexible", "fixed"] = "flexible") -> SimResult:
+def simulate(
+    inputs: SimInputs,
+    policy: Literal["flexible", "fixed"] = "flexible",
+    with_irr: bool = True,
+) -> SimResult:
+    """One run of every path. with_irr=False skips the per-path IRR (the costly part) when only
+    the cash flows are needed, as in the max-bid search and the fixed-plan comparison."""
     deal = inputs.deal
     o = inputs.options
     n, horizon = inputs.paths, inputs.max_months
@@ -273,8 +336,7 @@ def simulate(inputs: SimInputs, policy: Literal["flexible", "fixed"] = "flexible
     cf -= in_extra * (extra_cost / extra_len)[:, None]
     cf += at_sale * (price_at_sale * (1 - deal.selling_costs_pct) - repay)[:, None]
 
-    irr_m = irr_many(cf)
-    irr_a = (1 + irr_m) ** 12 - 1
+    irr_a = (1 + irr_many(cf)) ** 12 - 1 if with_irr else np.full(n, np.nan)
     out_ = np.maximum(cf, 0).sum(axis=1)
     in_ = np.maximum(-cf, 0).sum(axis=1)
     multiple = np.divide(out_, in_, out=np.zeros(n), where=in_ > 0)
@@ -294,7 +356,7 @@ def _npv(cf: np.ndarray, annual: float) -> np.ndarray:
 def run(inputs: SimInputs, terms: WaterfallTerms | None = None) -> dict[str, Any]:
     """Flexible and fixed runs with the same draws, plus the summary the API and memo use."""
     flex = simulate(inputs, "flexible")
-    fixed = simulate(inputs, "fixed")
+    fixed = simulate(inputs, "fixed", with_irr=False)
     irr = flex.irr_annual
     finite = irr[np.isfinite(irr)]
     pct = (
@@ -307,10 +369,11 @@ def run(inputs: SimInputs, terms: WaterfallTerms | None = None) -> dict[str, Any
     wf = waterfall_many(flex.cf, terms or WaterfallTerms())
     lp_irr = (1 + irr_many(wf["lp_cf"])) ** 12 - 1
     pref = (terms or WaterfallTerms()).pref_rate
+    exp_flex, exp_fixed = _expected_irr(flex.cf), _expected_irr(fixed.cf)
     summary: dict[str, Any] = {
         "paths": inputs.paths,
         "seed": inputs.seed,
-        "expected_irr": _expected_irr(flex.cf),
+        "expected_irr": exp_flex,
         "irr_percentiles": pct,
         "mean_multiple": round(float(flex.multiple.mean()), 4),
         "multiple_percentiles": {
@@ -330,8 +393,8 @@ def run(inputs: SimInputs, terms: WaterfallTerms | None = None) -> dict[str, Any
             float((_npv(flex.cf, inputs.hurdle) - _npv(fixed.cf, inputs.hurdle)).mean()), 0
         ),
         "value_of_flexibility_irr_points": None
-        if _expected_irr(flex.cf) is None or _expected_irr(fixed.cf) is None
-        else round(float(_expected_irr(flex.cf) - _expected_irr(fixed.cf)), 4),  # type: ignore[operator]
+        if exp_flex is None or exp_fixed is None
+        else round(exp_flex - exp_fixed, 4),
         "lp": {
             "median_irr": round(float(np.nanmedian(lp_irr)), 4),
             "chance_misses_pref": round(float((np.nan_to_num(lp_irr, nan=-1) < pref).mean()), 4),
@@ -366,7 +429,7 @@ def max_price_simulated(
 
     def ok(p: float) -> bool:
         trial = inputs.model_copy(update={"deal": priced(inputs.deal, p, scale_costs)})
-        v = _expected_irr(simulate(trial, "flexible").cf)
+        v = _expected_irr(simulate(trial, "flexible", with_irr=False).cf)
         return v is not None and v >= target
 
     lo, hi = inputs.deal.price * 0.05, inputs.deal.price * 5

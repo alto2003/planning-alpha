@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,7 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
     mp = pytest.MonkeyPatch()
     mp.setenv("PA_ARTIFACTS", str(root))
     app_module._state = None
-    app_module._map_cache.clear()
+    app_module._map_blob.clear()
     app_module.limiter.hits.clear()
     with TestClient(app_module.app) as c:
         yield c
@@ -223,3 +224,43 @@ def test_unknown_council_is_refused_not_priced(client: TestClient) -> None:
     assert r.status_code == 404
     assert "No council called" in r.json()["detail"]
     assert client.post("/v1/report", json={"council": "Atlantis County Council"}).status_code == 404
+
+
+def test_workbook_download(client: TestClient) -> None:
+    r = client.get("/download/deal-engine.xlsx")
+    assert r.status_code == 200
+    assert r.content[:2] == b"PK"
+
+
+def test_repo_root_follows_pa_root(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from planning_alpha import config
+
+    monkeypatch.setenv("PA_ROOT", str(tmp_path))
+    assert config._repo_root() == tmp_path
+    monkeypatch.delenv("PA_ROOT")
+    assert (config._repo_root() / "excel" / "planning_alpha_deal_engine.xlsx").exists()
+
+
+def test_map_is_cached_with_etag(client: TestClient) -> None:
+    first = client.get("/v1/map")
+    assert first.status_code == 200
+    assert first.headers["content-encoding"] == "gzip"
+    etag = first.headers["etag"]
+    assert first.json()["rows"]
+    again = client.get("/v1/map", headers={"If-None-Match": etag})
+    assert again.status_code == 304
+    plain = client.get("/v1/map", headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers
+    assert plain.json() == first.json()
+
+
+def test_index_links_are_versioned_and_cached(client: TestClient) -> None:
+    page = client.get("/")
+    assert page.headers["cache-control"] == "no-cache"
+    css = re.search(r'href="(/static/app\.css\?v=[0-9a-f]{10})"', page.text)
+    js = re.search(r'src="(/static/app\.js\?v=[0-9a-f]{10})"', page.text)
+    assert css
+    assert js
+    assert "immutable" in client.get(css.group(1)).headers["cache-control"]
+    assert client.get("/static/app.js").headers["cache-control"] == "public, max-age=3600"
+    assert 'href="/static/fonts/MonaSans-latin-var.woff2"' in page.text  # matches the CSS url

@@ -46,6 +46,23 @@ async function api(path, opts = {}) {
   return opts.raw ? res : res.json();
 }
 
+/* Run fn now if idle; if it is already running, run it once more when it ends. Edits made
+   while a slow request is out never queue up behind each other, and the last edit always
+   gets a run with the latest inputs. */
+function latestOnly(fn) {
+  let busy = false, again = false;
+  const run = async () => {
+    if (busy) { again = true; return; }
+    busy = true;
+    try { await fn(); } catch (_) { /* fn reports its own errors */ } finally {
+      busy = false;
+      if (again) { again = false; run(); }
+    }
+  };
+  run.queued = () => again;
+  return run;
+}
+
 function debounce(fn, ms) {
   let t;
   return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
@@ -524,18 +541,23 @@ function renderSiteHead() {
 }
 
 /* ------------------------------------------------------------------ analysis */
-const refresh = debounce(async (instant) => {
+let underCtl = null;
+const refresh = debounce(async () => {
   const seq = ++S.seq.under;
+  underCtl?.abort();
+  underCtl = new AbortController();
+  simPending(true);
   try {
-    const u = await api("/v1/underwrite", { method: "POST", body: JSON.stringify(S.req) });
+    const u = await api("/v1/underwrite", { method: "POST", body: JSON.stringify(S.req), signal: underCtl.signal });
     if (seq !== S.seq.under) return;
     S.under = u;
     renderUnder();
     runSim();
   } catch (e) {
-    if (seq === S.seq.under) toast(e.message);
+    if (e.name === "AbortError") return;
+    if (seq === S.seq.under) { toast(e.message); simPending(false); }
   }
-}, 180);
+}, 160);
 
 function renderUnder() {
   const u = S.under, pl = u.planning, c = u.cases;
@@ -668,32 +690,36 @@ function renderFundFixed() {
 }
 
 /* ------------------------------------------------------------------ simulation */
-const runSim = debounce(async () => {
-  const seq = ++S.seq.sim;
-  $("#chart-hist").classList.add("stale");
-  $("#sim-stats").classList.add("stale");
-  try {
-    const out = await api("/v1/simulate", { method: "POST", body: JSON.stringify(S.req) });
-    if (seq !== S.seq.sim) return;
-    S.sim = out.simulation;
-    renderSim();
-    runBid();
-  } catch (e) {
-    if (seq === S.seq.sim) toast(e.message);
-  } finally {
-    if (seq === S.seq.sim) { $("#chart-hist").classList.remove("stale"); $("#sim-stats").classList.remove("stale"); }
-  }
-}, 420);
+function simPending(on) {
+  ["#chart-hist", "#sim-stats", "#range-lead"].forEach((s) => $(s)?.classList.toggle("stale", on));
+  $("#sim-updating").hidden = !on;
+}
 
-const runBid = debounce(async () => {
-  const seq = ++S.seq.bid;
+const simLoop = latestOnly(async () => {
+  const body = JSON.stringify(S.req);
   try {
-    const out = await api("/v1/max-price", { method: "POST", body: JSON.stringify(S.req) });
-    if (seq !== S.seq.bid) return;
+    const out = await api("/v1/simulate", { method: "POST", body });
+    S.sim = out.simulation;
+    S.simFor = body;
+    renderSim();
+    bidLoop();
+  } catch (e) {
+    toast(e.message);
+  } finally {
+    if (!simLoop.queued()) simPending(false);
+  }
+});
+const runSim = debounce(simLoop, 200);
+
+const bidLoop = latestOnly(async () => {
+  const body = JSON.stringify(S.req);
+  try {
+    const out = await api("/v1/max-price", { method: "POST", body });
+    if (body !== S.simFor) return; // inputs moved on; the next run will fill it in
     S.simBid = out.simulated;
     renderSimStats();
   } catch (_) { /* optional extra */ }
-}, 300);
+});
 
 function renderSim() {
   const s = S.sim;
@@ -843,15 +869,50 @@ function drawReportCharts(a, bt) {
 }
 
 /* ------------------------------------------------------------------ views */
-function showView(name) {
+/* Views cross-fade: the old one fades out fast, the new one fades and rises in. The tab pill
+   slides to the new tab. Rapid clicks cancel the half-done switch. */
+let viewToken = 0;
+function placeTabPill(instant = false) {
+  const nav = $(".tabs"), pill = $(".tab-pill", nav), on = $("[role=tab][aria-selected=true]", nav);
+  if (!pill || !on) return;
+  if (instant) pill.style.transition = "none";
+  pill.style.width = `${on.offsetWidth}px`;
+  pill.style.transform = `translateX(${on.offsetLeft - 3}px)`;
+  if (instant) { pill.getBoundingClientRect(); pill.style.transition = ""; }
+}
+
+function showView(name, { instant = false } = {}) {
+  const token = ++viewToken;
+  const next = $(`#view-${name}`);
+  const cur = $$(".view").find((v) => !v.hidden && v !== next);
   $$(".tabs [role=tab]").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.view === name)));
-  $$(".view").forEach((v) => { v.hidden = v.id !== `view-${name}`; });
-  document.body.dataset.view = name;
-  window.dispatchEvent(new CustomEvent("pa:view", { detail: name }));
-  if (name === "underwrite" && S.under) requestAnimationFrame(() => { renderPriceChart(); renderClock(); if (S.sim) histogram($("#chart-hist"), S.sim.multiple_histogram, S.sim.multiple_percentiles); });
-  if (name === "models") loadReport();
+  placeTabPill(instant);
   if (location.hash !== `#${name}`) history.replaceState(null, "", name === "atlas" ? location.pathname : `#${name}`);
-  window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  const animate = !instant && !reduceMotion && cur && typeof next.animate === "function";
+
+  const swap = () => {
+    if (token !== viewToken) return;
+    $$(".view").forEach((v) => { v.hidden = v !== next; });
+    document.body.dataset.view = name;
+    window.scrollTo(0, 0);
+    window.dispatchEvent(new CustomEvent("pa:view", { detail: name }));
+    if (name === "underwrite" && S.under) {
+      renderPriceChart(); renderClock();
+      if (S.sim) histogram($("#chart-hist"), S.sim.multiple_histogram, S.sim.multiple_percentiles);
+    }
+    if (name === "models") loadReport();
+    if (animate) {
+      // the atlas holds a fixed full-screen canvas, which a transform would knock out of place
+      const rise = name === "atlas" ? [] : [{ transform: "translateY(10px)" }, { transform: "none" }];
+      next.animate(
+        rise.length ? [{ opacity: 0, ...rise[0] }, { opacity: 1, ...rise[1] }] : [{ opacity: 0 }, { opacity: 1 }],
+        { duration: 280, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      );
+    }
+  };
+  if (!animate) { swap(); return; }
+  const out = cur.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: "ease-in", fill: "forwards" });
+  out.finished.then(() => { swap(); out.cancel(); }, () => {});
 }
 
 /* ------------------------------------------------------------------ actions */
@@ -917,7 +978,7 @@ async function boot() {
   }
   S.defaults = JSON.parse(JSON.stringify(S.meta.defaults));
   S.req = JSON.parse(JSON.stringify(S.meta.defaults));
-  S.req.paths = 5000;
+  S.req.paths = 3000;
 
   const badge = $("#data-badge");
   badge.hidden = false;
@@ -970,7 +1031,7 @@ async function boot() {
   $("#rerun").addEventListener("click", () => { S.req.seed = Math.floor(Math.random() * 1e9); runSim(); });
   $("#reset-terms").addEventListener("click", () => {
     const keep = { site_id: S.req.site_id, council: S.req.council };
-    S.req = { ...JSON.parse(JSON.stringify(S.defaults)), ...keep, paths: 5000 };
+    S.req = { ...JSON.parse(JSON.stringify(S.defaults)), ...keep, paths: 3000 };
     S.oddsMode = "model";
     syncForm();
     refresh();
@@ -1006,7 +1067,12 @@ async function boot() {
   }, 150));
 
   const view = location.hash.replace("#", "");
-  showView(["underwrite", "models", "method"].includes(view) ? view : "atlas");
+  const nav = $(".tabs");
+  nav.insertAdjacentHTML("afterbegin", '<span class="tab-pill" aria-hidden="true"></span>');
+  nav.classList.add("has-pill");
+  showView(["underwrite", "models", "method"].includes(view) ? view : "atlas", { instant: true });
+  document.fonts?.ready.then(() => placeTabPill(true));
+  addEventListener("resize", debounce(() => placeTabPill(true), 100));
   addEventListener("pa:underwrite", (e) => {
     const s = e.detail;
     if (s) {

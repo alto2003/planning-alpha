@@ -226,6 +226,15 @@ button, input, select { font: inherit; color: inherit; }
   background: var(--glass-strong); color: var(--ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--glass-edge);
 }
+/* the main tabs: one pill slides between them */
+.tabs.has-pill { position: relative; }
+.tabs.has-pill button { position: relative; z-index: 1; }
+.tabs.has-pill button[aria-selected="true"] { background: transparent; box-shadow: none; }
+.tab-pill {
+  position: absolute; left: 3px; top: 3px; bottom: 3px; width: 0; border-radius: 8px;
+  background: var(--glass-strong); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px var(--glass-edge);
+  transition: transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
 .theme-switch button { padding: 5px 8px; display: grid; place-items: center; }
 .theme-switch svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .theme-switch svg .fill { fill: currentColor; stroke: none; }
@@ -506,7 +515,18 @@ button.primary svg { width: 17px; height: 17px; fill: none; stroke: currentColor
   background-size: 200% 100%; animation: sheen 1.2s linear infinite;
 }
 @keyframes sheen { to { background-position: -200% 0; } }
-.stale { opacity: 0.55; transition: opacity 0.2s ease; }
+.stale { opacity: 0.55; transition: opacity 0.25s ease; }
+#chart-hist, #sim-stats, #range-lead { transition: opacity 0.25s ease; }
+.updating {
+  display: inline-flex; align-items: center; gap: 7px; margin-left: auto; margin-right: 8px;
+  font-size: 12.5px; font-weight: 560; color: var(--ink-2);
+}
+.updating::before {
+  content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--moss);
+  animation: pulse 1s ease-in-out infinite alternate;
+}
+.updating[hidden] { display: none; }
+@keyframes pulse { from { opacity: 0.25; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
 
 .mobile-nav { display: none; }
 
@@ -602,6 +622,17 @@ body.atlas-focus .atlas-intro { width: min(360px, calc(100vw - 40px)); }
 .ac-facts dt { font-size: 12px; color: var(--muted); }
 .ac-facts dd { margin: 1px 0 0; font-size: 14.5px; font-weight: 560; }
 .atlas-card .primary { width: 100%; }
+.atlas-loading {
+  position: absolute; left: 50%; top: 50%; transform: translate(-10%, -50%); z-index: 1;
+  display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted);
+  transition: opacity 0.4s ease;
+}
+.atlas-loading::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--moss);
+  animation: pulse 0.9s ease-in-out infinite alternate;
+}
+.atlas-loading.done { opacity: 0; pointer-events: none; }
+.atlas-stats.loading { min-height: 132px; }
 .atlas-fallback { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; padding: 16px 20px; border-radius: 16px; background: var(--glass-solid); max-width: 420px; text-align: center; }
 body[data-view="atlas"] .mobile-nav { display: none; }
 @media (max-width: 920px) {

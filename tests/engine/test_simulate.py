@@ -152,3 +152,36 @@ def test_rejects_quarterly_and_bad_curves() -> None:
         _inputs(deal=QUARTERLY)
     with pytest.raises(ValueError, match="decision_cdf"):
         _inputs(decision_cdf=[0.0, 0.8, 0.5])
+
+
+def test_irr_many_matches_a_scalar_root_finder() -> None:
+    from scipy.optimize import brentq
+
+    rng = np.random.default_rng(7)
+    n, months = 400, 121
+    cf = np.zeros((n, months))
+    cf[:, 0] = -rng.uniform(1, 10, n) * 1e6
+    cf[:, 1:13] -= rng.uniform(0, 5e4, (n, 1))
+    sale = rng.integers(6, months, n)
+    cf[np.arange(n), sale] += -cf[:, 0] * rng.lognormal(0, 0.6, n)
+    got = irr_many(cf)
+    t = np.arange(months)
+    for i in range(0, n, 20):
+
+        def npv(r: float, row: np.ndarray = cf[i]) -> float:
+            return float((row / (1 + r) ** t).sum())
+
+        want = brentq(npv, -0.99, 1.0, xtol=1e-14)
+        assert abs(got[i] - want) < 1e-10
+
+
+def test_irr_many_long_horizon_and_no_sign_change() -> None:
+    cf = np.zeros((3, 181))
+    cf[:, 0] = -1e6
+    cf[0, 180] = 3e6  # 180 months: the -99% end of the bracket would overflow as a present value
+    cf[1, 1] = 5e5  # a 50% loss in one month
+    cf[2, 0] = 1e6  # money in, never out: no IRR
+    got = irr_many(cf)
+    assert abs((1 + got[0]) ** 180 - 3) < 1e-8
+    assert abs(got[1] + 0.5) < 1e-10
+    assert np.isnan(got[2])

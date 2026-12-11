@@ -21,7 +21,8 @@ RUN if [ ! -f artifacts/manifest.json ]; then pa build --synthetic --out artifac
 
 RUN useradd --create-home --uid 10001 app && chown -R app /app
 USER app
-ENV PA_ARTIFACTS=/app/artifacts PA_DEMO_IF_EMPTY=0
+# PA_ROOT: the installed package lives in site-packages, so point it at config/ and excel/ here.
+ENV PA_ARTIFACTS=/app/artifacts PA_DEMO_IF_EMPTY=0 PA_ROOT=/app
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request,os;urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"PORT\"]}/v1/health')"
 # WEB_CONCURRENCY sets the number of workers (each holds the models: about 435 MB). Render's

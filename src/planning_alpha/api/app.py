@@ -8,7 +8,11 @@ also script.
 
 from __future__ import annotations
 
+import gzip
+import hashlib
+import json
 import os
+import re
 import threading
 import time
 from collections import defaultdict, deque
@@ -74,6 +78,7 @@ def state() -> AppState:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> Any:
     state()
+    map_blob()  # build the atlas payload before the first visitor asks for it
     yield
 
 
@@ -103,6 +108,13 @@ async def guard(request: Request, call_next: Callable[[Request], Awaitable[Respo
         if length > 6 * 1024 * 1024:
             return JSONResponse({"detail": "Request is larger than 6 MB."}, status_code=413)
     response = await call_next(request)
+    if path.startswith("/static/") and response.status_code in (200, 304):
+        # Versioned links (?v=content hash, see index()) never change, so browsers keep them
+        # for a year; fonts never change either. Anything else is rechecked hourly.
+        long = "v" in request.query_params or path.startswith("/static/fonts/")
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable" if long else "public, max-age=3600"
+        )
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
@@ -142,15 +154,42 @@ def meta() -> dict[str, Any]:
 
 # --------------------------------------------------------------------------- atlas
 STATUS_CODES = ["pending", "granted", "refused", "split", "withdrawn", "invalid", "unrecorded"]
-_map_cache: dict[str, dict[str, Any]] = {}
+_map_blob: dict[str, tuple[bytes, bytes, str]] = {}
+
+
+def map_blob() -> tuple[bytes, bytes, str]:
+    """The atlas payload as JSON bytes, gzipped bytes and an ETag, built once per model version.
+
+    It is about 2.4 MB of JSON; encoding and compressing it on every request took seconds on a
+    small instance, so it is done once and the bytes are served as they are."""
+    s = state()
+    version = str(s.manifest.get("version"))
+    if version not in _map_blob:
+        raw = json.dumps(_map_payload(s), separators=(",", ":"), allow_nan=False).encode()
+        etag = f'"map-{hashlib.sha256(raw).hexdigest()[:16]}"'
+        _map_blob.clear()
+        _map_blob[version] = (raw, gzip.compress(raw, compresslevel=6), etag)
+    return _map_blob[version]
 
 
 @app.get("/v1/map")
-def map_points() -> dict[str, Any]:
-    """Every scheme as one compact row for the 3D atlas (computed once per process)."""
-    s = state()
-    if s.manifest.get("version") in _map_cache:
-        return _map_cache[s.manifest["version"]]
+def map_points(request: Request) -> Response:
+    """Every scheme as one compact row for the 3D atlas."""
+    raw, gz, etag = map_blob()
+    headers = {
+        "ETag": etag,
+        "Cache-Control": "public, max-age=600, stale-while-revalidate=86400",
+        "Vary": "Accept-Encoding",
+    }
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    if "gzip" in request.headers.get("accept-encoding", "").lower():
+        zipped = {**headers, "Content-Encoding": "gzip"}
+        return Response(gz, media_type="application/json", headers=zipped)
+    return Response(raw, media_type="application/json", headers=headers)
+
+
+def _map_payload(s: AppState) -> dict[str, Any]:
     # Ireland in ITM metres: drop missing or obviously wrong coordinates (e.g. 0, 0).
     df = s.scores[
         s.scores["x"].between(400_000, 800_000) & s.scores["y"].between(500_000, 1_000_000)
@@ -210,8 +249,6 @@ def map_points() -> dict[str, Any]:
         "data": s.manifest.get("data"),
         "snapshot": s.manifest.get("snapshot"),
     }
-    _map_cache.clear()
-    _map_cache[s.manifest["version"]] = out
     return out
 
 
@@ -400,9 +437,31 @@ def download_workbook() -> FileResponse:
 
 
 # --------------------------------------------------------------------------- web app
+_index_html: str | None = None
+
+
+def _versioned_index() -> str:
+    """index.html with ?v=<content hash> on each local asset link, so a new deploy busts the
+    browser cache and an unchanged file is never downloaded twice."""
+    global _index_html
+    if _index_html is None:
+
+        def stamp(m: re.Match[str]) -> str:
+            f = STATIC / m.group(1)
+            if not f.is_file():
+                return m.group(0)
+            return f"/static/{m.group(1)}?v={hashlib.sha256(f.read_bytes()).hexdigest()[:10]}"
+
+        html = (STATIC / "index.html").read_text(encoding="utf-8")
+        _index_html = re.sub(r"/static/([\w./-]+\.(?:css|js))", stamp, html)
+    return _index_html
+
+
 @app.get("/", include_in_schema=False)
-def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html", media_type="text/html")
+def index() -> Response:
+    return Response(
+        _versioned_index(), media_type="text/html", headers={"Cache-Control": "no-cache"}
+    )
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

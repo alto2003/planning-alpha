@@ -10,6 +10,8 @@
 <meta name="theme-color" content="#0C1512" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23178A55'/%3E%3Cpath d='M6 23c3-7 6-11 10-11s7 4 10 11' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M11 23c1.6-3.6 3.2-5.6 5-5.6s3.4 2 5 5.6' fill='none' stroke='white' stroke-opacity='.6' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='9' r='2.4' fill='%23E3B341'/%3E%3C/svg%3E">
 <link rel="preload" href="/static/fonts/MonaSans-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/v1/map" as="fetch" crossorigin>
+<link rel="preload" href="/static/ireland-itm.json" as="fetch" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -59,11 +61,12 @@
 <!-- ========================================================= ATLAS -->
 <section class="view atlas" id="view-atlas" role="tabpanel" aria-labelledby="tab-atlas">
   <div class="atlas-stage" id="atlas-stage" aria-label="Ridgeline map of planned homes across Ireland. Use the list in Underwrite for a text view."></div>
+  <p class="atlas-loading" id="atlas-loading" role="status">Loading every scheme in Ireland</p>
 
   <div class="atlas-intro glass">
     <h1 class="atlas-title">Every housing scheme in Ireland, priced for planning risk.</h1>
     <p class="atlas-lede">Each line is a slice across Ireland from west to east. Where homes are planned, the line rises into a ridge; its colour is the chance those homes get planning. Hover to read an area, click to see its schemes.</p>
-    <dl class="atlas-stats" id="atlas-stats"></dl>
+    <dl class="atlas-stats loading" id="atlas-stats"></dl>
     <div class="atlas-actions">
       <button class="primary" type="button" id="atlas-start">Underwrite a site</button>
     </div>
@@ -211,6 +214,7 @@
         <section class="block" aria-labelledby="range-h">
           <div class="block-head">
             <h2 id="range-h">Range of outcomes</h2>
+            <span class="updating" id="sim-updating" role="status" hidden>Updating</span>
             <button class="ghost small" id="rerun" type="button">Run new scenarios</button>
           </div>
           <p class="note lead" id="range-lead">Simulating timing, planning outcome and exit price together…</p>

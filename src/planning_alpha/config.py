@@ -2,13 +2,25 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
 import yaml
 from pydantic import BaseModel, Field, HttpUrl
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+
+def _repo_root() -> Path:
+    """The folder holding config/ and excel/.
+
+    From a checkout that is two levels above this file. Once the package is pip-installed
+    (as in the Docker image) this file sits in site-packages, so PA_ROOT names the folder.
+    """
+    env = os.environ.get("PA_ROOT")
+    return Path(env) if env else Path(__file__).resolve().parents[2]
+
+
+REPO_ROOT = _repo_root()
 DEFAULT_SOURCES_FILE = REPO_ROOT / "config" / "sources.yaml"
 
 
