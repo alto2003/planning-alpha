@@ -607,6 +607,14 @@ body[data-view="atlas"] .landscape .contours { opacity: 0; }
 .atlas-hint { font-size: 12px; color: var(--muted); padding: 0 6px 2px; }
 .atlas-card { right: 20px; top: 18px; width: min(360px, calc(100vw - 40px)); padding: 20px 20px 18px; border-radius: 24px; animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+/* The card never runs under the filters or off a laptop screen. When space is short the middle
+   scrolls, and the title and the Underwrite button stay in view. */
+.atlas-card { display: flex; flex-direction: column; max-height: calc(100% - 150px); overflow-y: auto; scrollbar-width: thin; }
+.atlas-card[hidden] { display: none; }
+.atlas-card > * { flex: none; }
+.atlas-card .ac-body { flex: 1 1 auto; min-height: 64px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 0 -6px; padding: 0 6px; }
+.atlas-card .ac-list { max-height: none; overflow: visible; margin-bottom: 0; }
+.atlas-card #ac-go { margin-top: 14px; }
 .atlas-card .site-meta { padding-right: 30px; }
 body.atlas-focus .atlas-lede, body.atlas-focus .atlas-stats { display: none; }
 body.atlas-focus .atlas-title { font-size: 24px; }
@@ -636,6 +644,20 @@ body.atlas-focus .atlas-intro { width: min(360px, calc(100vw - 40px)); }
 .atlas-stats.loading { min-height: 132px; }
 .atlas-fallback { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; padding: 16px 20px; border-radius: 16px; background: var(--glass-solid); max-width: 420px; text-align: center; }
 body[data-view="atlas"] .mobile-nav { display: none; }
+/* Laptop screens: the intro card shrinks so it never runs into the colour key or off the screen. */
+@media (min-width: 921px) and (max-height: 880px) {
+  .atlas-lede { display: none; }
+}
+@media (min-width: 921px) and (max-height: 760px) {
+  .atlas-intro { padding: 20px 22px 18px; }
+  .atlas-title { font-size: 30px; }
+  .atlas-stats { grid-template-columns: repeat(4, 1fr); margin-top: 14px; }
+  .atlas-stats dd { font-size: 19px; }
+  .atlas-actions { margin-top: 14px; }
+}
+@media (min-width: 921px) and (max-height: 550px) {
+  .atlas-legend { display: none; }
+}
 @media (max-width: 920px) {
   .view.atlas { height: calc(100dvh - 110px); }
   .atlas-intro { left: 10px; right: 10px; width: auto; top: 8px; padding: 18px; }

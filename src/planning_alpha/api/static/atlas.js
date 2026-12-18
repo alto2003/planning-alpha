@@ -419,6 +419,7 @@ function select(pt) {
     ...(s.live ? [["Live odds", `${s.live} after further info`]] : []),
     ["Typical decision", s.median != null ? `month ${s.median}` : "over 5 years"],
   ].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
+  document.getElementById("ac-body").scrollTop = 0; // a new area starts at the top
   document.getElementById("ac-list").innerHTML = idx.slice(0, 8).map((ri) => {
     const r = map.rows[ri];
     return `<li><button type="button" data-row="${ri}">

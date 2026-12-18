@@ -441,3 +441,42 @@ def test_mobile_layout_has_no_sideways_scroll(make_page: Any, base_url: str) -> 
         " return [Math.round(p.left - t.left), Math.round(p.width - t.width)]; })()"
     )
     assert [abs(v) <= 1 for v in pill] == [True, True]
+
+
+_BOX = (
+    "e => { const r = e.getBoundingClientRect();"
+    " return {top: r.top, bottom: r.bottom, shown: getComputedStyle(e).display !== 'none'}; }"
+)
+_CLICKABLE = (
+    "id => { const r = document.getElementById(id).getBoundingClientRect();"
+    " const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);"
+    " return !!e && !!e.closest('#' + id); }"
+)
+
+
+@pytest.mark.parametrize(
+    "size",
+    [(1280, 600), (1366, 650), (1440, 790), (1536, 730), (1920, 960), (375, 667)],
+    ids=lambda s: f"{s[0]}x{s[1]}",
+)
+def test_atlas_panels_fit_laptop_and_phone_screens(
+    make_page: Any, base_url: str, size: tuple[int, int]
+) -> None:
+    """Nothing on the map page overlaps, and both Underwrite buttons can be clicked."""
+    width, height = size
+    phone = width <= 920
+    w = make_page(viewport={"width": width, "height": height}, is_mobile=phone, has_touch=phone)
+    page = open_app(w, base_url)
+    intro = page.eval_on_selector(".atlas-intro", _BOX)
+    legend = page.eval_on_selector(".atlas-legend", _BOX)
+    if legend["shown"]:
+        assert intro["bottom"] + 8 <= legend["top"], "intro card runs into the colour key"
+    assert page.evaluate(_CLICKABLE, "atlas-start"), "'Underwrite a site' is covered or off screen"
+    _open_card_on_biggest_peak(page)
+    page.wait_for_timeout(400)
+    card = page.eval_on_selector("#atlas-card", _BOX)
+    filters = page.eval_on_selector(".atlas-controls", _BOX)
+    assert card["bottom"] <= height
+    if not phone:
+        assert card["bottom"] + 8 <= filters["top"], "card covers the filters"
+    assert page.evaluate(_CLICKABLE, "ac-go"), "the card's Underwrite button is hidden"

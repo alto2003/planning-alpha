@@ -29,6 +29,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from planning_alpha import __version__
+from planning_alpha.api import keepawake
 from planning_alpha.api.analysis import (
     DealRequest,
     UnknownCouncilError,
@@ -86,7 +87,12 @@ def state() -> AppState:
 async def lifespan(_: FastAPI) -> Any:
     state()
     map_blob()  # build the atlas payload before the first visitor asks for it
+    stop = threading.Event()
+    url = keepawake.keep_awake_url()
+    if url:  # on Render only: stops the free instance from going to sleep
+        keepawake.start(url, keepawake.interval_minutes(), stop)
     yield
+    stop.set()
 
 
 app = FastAPI(

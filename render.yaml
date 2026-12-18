@@ -7,9 +7,10 @@ services:
     name: planning-alpha
     runtime: docker
     branch: live
-    # Free for now: 512 MB (enough for one worker) and 0.1 CPU. It sleeps after 15 idle minutes,
-    # so the first visit after a quiet spell waits about a minute, and the simulation and memo
-    # are slower. For launch week switch to Starter, 0.5 CPU and never sleeps, about $7 a month:
+    # Free for now: 512 MB (enough for one worker) and 0.1 CPU. Free services sleep after 15 idle
+    # minutes; the app pings its own address every 10 minutes to stay awake (api/keepawake.py,
+    # off with PA_KEEP_AWAKE=0). That uses about 744 of the 750 free hours a month, so keep this
+    # the only free service in the workspace. Starter is 0.5 CPU and never sleeps, about $7 a month:
     # plan: 0.5c-512mb
     plan: free
     region: frankfurt # closest Render region to Ireland; cannot be changed later
