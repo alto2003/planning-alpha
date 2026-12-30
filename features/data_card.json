@@ -1,0 +1,362 @@
+{
+  "data": "real",
+  "snapshot": "2026-12-30T00:00:00+00:00",
+  "rows": 10497,
+  "received_from": "1992-10-21",
+  "received_to": "2026-12-21",
+  "labelled_for_approval": 7574,
+  "approval_rate": 0.7885,
+  "by_council_outcome": {
+    "Carlow County Council": {
+      "granted": 36,
+      "invalid": 0,
+      "pending": 13,
+      "refused": 4,
+      "split": 0,
+      "unrecorded": 17,
+      "withdrawn": 0
+    },
+    "Cavan County Council": {
+      "granted": 42,
+      "invalid": 0,
+      "pending": 21,
+      "refused": 14,
+      "split": 0,
+      "unrecorded": 5,
+      "withdrawn": 0
+    },
+    "Clare County Council": {
+      "granted": 89,
+      "invalid": 0,
+      "pending": 31,
+      "refused": 18,
+      "split": 0,
+      "unrecorded": 43,
+      "withdrawn": 0
+    },
+    "Cork City Council": {
+      "granted": 191,
+      "invalid": 0,
+      "pending": 2,
+      "refused": 40,
+      "split": 1,
+      "unrecorded": 44,
+      "withdrawn": 0
+    },
+    "Cork County Council": {
+      "granted": 1337,
+      "invalid": 0,
+      "pending": 83,
+      "refused": 263,
+      "split": 2,
+      "unrecorded": 655,
+      "withdrawn": 0
+    },
+    "Donegal County Council": {
+      "granted": 115,
+      "invalid": 0,
+      "pending": 51,
+      "refused": 20,
+      "split": 0,
+      "unrecorded": 34,
+      "withdrawn": 0
+    },
+    "Dublin City Council": {
+      "granted": 321,
+      "invalid": 129,
+      "pending": 21,
+      "refused": 144,
+      "split": 6,
+      "unrecorded": 18,
+      "withdrawn": 13
+    },
+    "Dun Laoghaire Rathdown County Council": {
+      "granted": 178,
+      "invalid": 6,
+      "pending": 1,
+      "refused": 86,
+      "split": 2,
+      "unrecorded": 3,
+      "withdrawn": 4
+    },
+    "Fingal County Council": {
+      "granted": 490,
+      "invalid": 38,
+      "pending": 40,
+      "refused": 148,
+      "split": 4,
+      "unrecorded": 33,
+      "withdrawn": 36
+    },
+    "Galway City Council": {
+      "granted": 73,
+      "invalid": 0,
+      "pending": 13,
+      "refused": 17,
+      "split": 0,
+      "unrecorded": 6,
+      "withdrawn": 1
+    },
+    "Galway County Council": {
+      "granted": 67,
+      "invalid": 0,
+      "pending": 9,
+      "refused": 44,
+      "split": 0,
+      "unrecorded": 21,
+      "withdrawn": 0
+    },
+    "Kerry County Council": {
+      "granted": 88,
+      "invalid": 0,
+      "pending": 26,
+      "refused": 36,
+      "split": 0,
+      "unrecorded": 26,
+      "withdrawn": 0
+    },
+    "Kildare County Council": {
+      "granted": 343,
+      "invalid": 1,
+      "pending": 51,
+      "refused": 126,
+      "split": 0,
+      "unrecorded": 89,
+      "withdrawn": 1
+    },
+    "Kilkenny County Council": {
+      "granted": 91,
+      "invalid": 0,
+      "pending": 21,
+      "refused": 28,
+      "split": 0,
+      "unrecorded": 26,
+      "withdrawn": 0
+    },
+    "Laois County Council": {
+      "granted": 129,
+      "invalid": 0,
+      "pending": 51,
+      "refused": 9,
+      "split": 0,
+      "unrecorded": 41,
+      "withdrawn": 1
+    },
+    "Leitrim County Council": {
+      "granted": 15,
+      "invalid": 0,
+      "pending": 3,
+      "refused": 0,
+      "split": 0,
+      "unrecorded": 5,
+      "withdrawn": 0
+    },
+    "Limerick City and County Council": {
+      "granted": 228,
+      "invalid": 0,
+      "pending": 36,
+      "refused": 30,
+      "split": 0,
+      "unrecorded": 33,
+      "withdrawn": 0
+    },
+    "Longford County Council": {
+      "granted": 31,
+      "invalid": 0,
+      "pending": 7,
+      "refused": 15,
+      "split": 0,
+      "unrecorded": 10,
+      "withdrawn": 0
+    },
+    "Louth County Council": {
+      "granted": 209,
+      "invalid": 0,
+      "pending": 46,
+      "refused": 40,
+      "split": 0,
+      "unrecorded": 90,
+      "withdrawn": 0
+    },
+    "Mayo County Council": {
+      "granted": 42,
+      "invalid": 0,
+      "pending": 34,
+      "refused": 15,
+      "split": 0,
+      "unrecorded": 20,
+      "withdrawn": 0
+    },
+    "Meath County Council": {
+      "granted": 267,
+      "invalid": 0,
+      "pending": 40,
+      "refused": 46,
+      "split": 1,
+      "unrecorded": 67,
+      "withdrawn": 1
+    },
+    "Monaghan County Council": {
+      "granted": 18,
+      "invalid": 0,
+      "pending": 3,
+      "refused": 1,
+      "split": 0,
+      "unrecorded": 0,
+      "withdrawn": 0
+    },
+    "Offaly County Council": {
+      "granted": 64,
+      "invalid": 0,
+      "pending": 31,
+      "refused": 16,
+      "split": 0,
+      "unrecorded": 55,
+      "withdrawn": 0
+    },
+    "Roscommon County Council": {
+      "granted": 27,
+      "invalid": 0,
+      "pending": 20,
+      "refused": 6,
+      "split": 0,
+      "unrecorded": 19,
+      "withdrawn": 0
+    },
+    "Sligo County Council": {
+      "granted": 19,
+      "invalid": 0,
+      "pending": 10,
+      "refused": 3,
+      "split": 0,
+      "unrecorded": 2,
+      "withdrawn": 0
+    },
+    "South Dublin County Council": {
+      "granted": 689,
+      "invalid": 33,
+      "pending": 21,
+      "refused": 237,
+      "split": 9,
+      "unrecorded": 30,
+      "withdrawn": 61
+    },
+    "Tipperary County Council": {
+      "granted": 144,
+      "invalid": 0,
+      "pending": 41,
+      "refused": 18,
+      "split": 0,
+      "unrecorded": 72,
+      "withdrawn": 0
+    },
+    "Waterford City and County Council": {
+      "granted": 134,
+      "invalid": 0,
+      "pending": 62,
+      "refused": 11,
+      "split": 0,
+      "unrecorded": 46,
+      "withdrawn": 0
+    },
+    "Westmeath County Council": {
+      "granted": 74,
+      "invalid": 0,
+      "pending": 25,
+      "refused": 22,
+      "split": 0,
+      "unrecorded": 30,
+      "withdrawn": 0
+    },
+    "Wexford County Council": {
+      "granted": 183,
+      "invalid": 0,
+      "pending": 25,
+      "refused": 108,
+      "split": 0,
+      "unrecorded": 97,
+      "withdrawn": 0
+    },
+    "Wicklow County Council": {
+      "granted": 212,
+      "invalid": 0,
+      "pending": 77,
+      "refused": 37,
+      "split": 1,
+      "unrecorded": 45,
+      "withdrawn": 1
+    }
+  },
+  "by_year": {
+    "1992": 1,
+    "1994": 1,
+    "1995": 1,
+    "1996": 2,
+    "1997": 2,
+    "1998": 12,
+    "1999": 55,
+    "2000": 74,
+    "2001": 50,
+    "2002": 50,
+    "2003": 187,
+    "2004": 289,
+    "2005": 313,
+    "2006": 351,
+    "2007": 319,
+    "2008": 159,
+    "2009": 49,
+    "2010": 65,
+    "2011": 76,
+    "2012": 105,
+    "2013": 103,
+    "2014": 105,
+    "2015": 111,
+    "2016": 141,
+    "2017": 596,
+    "2018": 685,
+    "2019": 877,
+    "2020": 754,
+    "2021": 908,
+    "2022": 916,
+    "2023": 790,
+    "2024": 758,
+    "2025": 868,
+    "2026": 724
+  },
+  "units_from_text_share": 0.5926,
+  "post_reform_rows": 1251,
+  "waiting_rows": 915,
+  "unrecorded_rows": 1682,
+  "map_layers": {
+    "layers": {
+      "zoning_current": {
+        "rows": 86530,
+        "licence": "CC BY 4.0"
+      },
+      "zoning_expired": {
+        "rows": 37778,
+        "licence": "CC BY 4.0"
+      },
+      "rzlt_2026": {
+        "rows": 296291,
+        "licence": "CC BY 4.0"
+      },
+      "flood_river_cfram": {
+        "rows": 170477,
+        "licence": "CC BY-NC-ND 4.0"
+      },
+      "flood_coast_cfram": {
+        "rows": 63782,
+        "licence": "CC BY-NC-ND 4.0"
+      },
+      "flood_river_nifm": {
+        "rows": 12700,
+        "licence": "CC BY-NC-ND 4.0"
+      }
+    },
+    "zoning_known_share": 0.2891,
+    "flood_a_share": 0.0231,
+    "flood_b_share": 0.0413,
+    "on_rzlt_share": 0.4665
+  }
+}

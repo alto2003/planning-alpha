@@ -1,0 +1,415 @@
+{
+  "model": "timing",
+  "data": "real",
+  "method": "Cox proportional hazards (penalizer 0.1); Kaplan-Meier for description",
+  "train": {
+    "rows": 7003,
+    "events": 6762,
+    "to": "2024-12-31"
+  },
+  "final_fit": {
+    "rows": 8534,
+    "events": 7571,
+    "covariates": [
+      "log_units",
+      "is_apartment",
+      "post_reform",
+      "council_refusal_rate_3y",
+      "local_refusal_rate_3y",
+      "source_shd",
+      "protected",
+      "tall",
+      "council=Cavan County Council",
+      "council=Clare County Council",
+      "council=Cork City Council",
+      "council=Cork County Council",
+      "council=Donegal County Council",
+      "council=Dublin City Council",
+      "council=Dun Laoghaire Rathdown County Council",
+      "council=Fingal County Council",
+      "council=Galway City Council",
+      "council=Galway County Council",
+      "council=Kerry County Council",
+      "council=Kildare County Council",
+      "council=Kilkenny County Council",
+      "council=Laois County Council",
+      "council=Leitrim County Council",
+      "council=Limerick City and County Council",
+      "council=Longford County Council",
+      "council=Louth County Council",
+      "council=Mayo County Council",
+      "council=Meath County Council",
+      "council=Monaghan County Council",
+      "council=Offaly County Council",
+      "council=Roscommon County Council",
+      "council=Sligo County Council",
+      "council=South Dublin County Council",
+      "council=Tipperary County Council",
+      "council=Waterford City and County Council",
+      "council=Westmeath County Council",
+      "council=Wexford County Council",
+      "council=Wicklow County Council"
+    ]
+  },
+  "test": {
+    "rows": 1531,
+    "concordance": 0.5569,
+    "horizons": {
+      "6m": {
+        "predicted": 0.4946,
+        "observed": 0.3718,
+        "gap": 0.1228
+      },
+      "12m": {
+        "predicted": 0.7865,
+        "observed": 0.6345,
+        "gap": 0.1519
+      },
+      "18m": {
+        "predicted": 0.8767,
+        "observed": 0.6966,
+        "gap": 0.1801
+      }
+    }
+  },
+  "km_by_council": [
+    {
+      "council": "Carlow County Council",
+      "rows": 53,
+      "median_months": 8.84,
+      "decided_by_6m": 0.296,
+      "decided_by_12m": 0.742,
+      "decided_by_18m": 0.7915,
+      "decided_by_24m": 0.8905
+    },
+    {
+      "council": "Cavan County Council",
+      "rows": 77,
+      "median_months": 8.18,
+      "decided_by_6m": 0.323,
+      "decided_by_12m": 0.6962,
+      "decided_by_18m": 0.8136,
+      "decided_by_24m": 0.8369
+    },
+    {
+      "council": "Clare County Council",
+      "rows": 138,
+      "median_months": 7.85,
+      "decided_by_6m": 0.4199,
+      "decided_by_12m": 0.7204,
+      "decided_by_18m": 0.8082,
+      "decided_by_24m": 0.8296
+    },
+    {
+      "council": "Cork City Council",
+      "rows": 234,
+      "median_months": 6.64,
+      "decided_by_6m": 0.4573,
+      "decided_by_12m": 0.812,
+      "decided_by_18m": 0.8808,
+      "decided_by_24m": 0.9382
+    },
+    {
+      "council": "Cork County Council",
+      "rows": 1685,
+      "median_months": 4.83,
+      "decided_by_6m": 0.5857,
+      "decided_by_12m": 0.9155,
+      "decided_by_18m": 0.9567,
+      "decided_by_24m": 0.9664
+    },
+    {
+      "council": "Donegal County Council",
+      "rows": 186,
+      "median_months": 8.05,
+      "decided_by_6m": 0.3682,
+      "decided_by_12m": 0.6922,
+      "decided_by_18m": 0.8353,
+      "decided_by_24m": 0.8689
+    },
+    {
+      "council": "Dublin City Council",
+      "rows": 492,
+      "median_months": 6.44,
+      "decided_by_6m": 0.466,
+      "decided_by_12m": 0.7416,
+      "decided_by_18m": 0.8524,
+      "decided_by_24m": 0.9251
+    },
+    {
+      "council": "Dun Laoghaire Rathdown County Council",
+      "rows": 269,
+      "median_months": 4.27,
+      "decided_by_6m": 0.5573,
+      "decided_by_12m": 0.8015,
+      "decided_by_18m": 0.9351,
+      "decided_by_24m": 0.9542
+    },
+    {
+      "council": "Fingal County Council",
+      "rows": 703,
+      "median_months": 2.04,
+      "decided_by_6m": 0.6602,
+      "decided_by_12m": 0.875,
+      "decided_by_18m": 0.9477,
+      "decided_by_24m": 0.976
+    },
+    {
+      "council": "Galway City Council",
+      "rows": 103,
+      "median_months": 6.44,
+      "decided_by_6m": 0.4818,
+      "decided_by_12m": 0.678,
+      "decided_by_18m": 0.881,
+      "decided_by_24m": 0.9405
+    },
+    {
+      "council": "Galway County Council",
+      "rows": 120,
+      "median_months": 2.04,
+      "decided_by_6m": 0.6955,
+      "decided_by_12m": 0.8566,
+      "decided_by_18m": 0.9228,
+      "decided_by_24m": 0.9421
+    },
+    {
+      "council": "Kerry County Council",
+      "rows": 150,
+      "median_months": 8.05,
+      "decided_by_6m": 0.3422,
+      "decided_by_12m": 0.6766,
+      "decided_by_18m": 0.7868,
+      "decided_by_24m": 0.8547
+    },
+    {
+      "council": "Kildare County Council",
+      "rows": 520,
+      "median_months": 5.78,
+      "decided_by_6m": 0.5126,
+      "decided_by_12m": 0.7676,
+      "decided_by_18m": 0.8644,
+      "decided_by_24m": 0.9346
+    },
+    {
+      "council": "Kilkenny County Council",
+      "rows": 140,
+      "median_months": 7.59,
+      "decided_by_6m": 0.3582,
+      "decided_by_12m": 0.7858,
+      "decided_by_18m": 0.8905,
+      "decided_by_24m": 0.9452
+    },
+    {
+      "council": "Laois County Council",
+      "rows": 189,
+      "median_months": 8.21,
+      "decided_by_6m": 0.3888,
+      "decided_by_12m": 0.6664,
+      "decided_by_18m": 0.7383,
+      "decided_by_24m": 0.7655
+    },
+    {
+      "council": "Limerick City and County Council",
+      "rows": 294,
+      "median_months": 6.21,
+      "decided_by_6m": 0.4782,
+      "decided_by_12m": 0.7478,
+      "decided_by_18m": 0.8458,
+      "decided_by_24m": 0.8902
+    },
+    {
+      "council": "Longford County Council",
+      "rows": 53,
+      "median_months": 6.47,
+      "decided_by_6m": 0.4615,
+      "decided_by_12m": 0.7697,
+      "decided_by_18m": 0.8351,
+      "decided_by_24m": 0.9293
+    },
+    {
+      "council": "Louth County Council",
+      "rows": 295,
+      "median_months": 5.49,
+      "decided_by_6m": 0.5343,
+      "decided_by_12m": 0.8254,
+      "decided_by_18m": 0.8766,
+      "decided_by_24m": 0.928
+    },
+    {
+      "council": "Mayo County Council",
+      "rows": 89,
+      "median_months": 10.94,
+      "decided_by_6m": 0.2637,
+      "decided_by_12m": 0.5577,
+      "decided_by_18m": 0.7079,
+      "decided_by_24m": 0.7769
+    },
+    {
+      "council": "Meath County Council",
+      "rows": 354,
+      "median_months": 4.8,
+      "decided_by_6m": 0.5771,
+      "decided_by_12m": 0.8433,
+      "decided_by_18m": 0.9119,
+      "decided_by_24m": 0.9203
+    },
+    {
+      "council": "Monaghan County Council",
+      "rows": 22,
+      "median_months": 4.6,
+      "decided_by_6m": 0.5455,
+      "decided_by_12m": 0.9394,
+      "decided_by_18m": 0.9394,
+      "decided_by_24m": 0.9394
+    },
+    {
+      "council": "Offaly County Council",
+      "rows": 111,
+      "median_months": 8.31,
+      "decided_by_6m": 0.3254,
+      "decided_by_12m": 0.7245,
+      "decided_by_18m": 0.8402,
+      "decided_by_24m": 0.9521
+    },
+    {
+      "council": "Roscommon County Council",
+      "rows": 53,
+      "median_months": 9.36,
+      "decided_by_6m": 0.3314,
+      "decided_by_12m": 0.6085,
+      "decided_by_18m": 0.6838,
+      "decided_by_24m": 0.7233
+    },
+    {
+      "council": "Sligo County Council",
+      "rows": 32,
+      "median_months": 6.24,
+      "decided_by_6m": 0.4828,
+      "decided_by_12m": 0.6444,
+      "decided_by_18m": 0.6444,
+      "decided_by_24m": 0.6839
+    },
+    {
+      "council": "South Dublin County Council",
+      "rows": 981,
+      "median_months": 5.09,
+      "decided_by_6m": 0.5476,
+      "decided_by_12m": 0.838,
+      "decided_by_18m": 0.9365,
+      "decided_by_24m": 0.9675
+    },
+    {
+      "council": "Tipperary County Council",
+      "rows": 203,
+      "median_months": 7.0,
+      "decided_by_6m": 0.4497,
+      "decided_by_12m": 0.7251,
+      "decided_by_18m": 0.845,
+      "decided_by_24m": 0.8965
+    },
+    {
+      "council": "Waterford City and County Council",
+      "rows": 207,
+      "median_months": 7.79,
+      "decided_by_6m": 0.3807,
+      "decided_by_12m": 0.7109,
+      "decided_by_18m": 0.7756,
+      "decided_by_24m": 0.8222
+    },
+    {
+      "council": "Westmeath County Council",
+      "rows": 120,
+      "median_months": 7.36,
+      "decided_by_6m": 0.4081,
+      "decided_by_12m": 0.7435,
+      "decided_by_18m": 0.8717,
+      "decided_by_24m": 0.9023
+    },
+    {
+      "council": "Wexford County Council",
+      "rows": 316,
+      "median_months": 3.84,
+      "decided_by_6m": 0.6613,
+      "decided_by_12m": 0.8564,
+      "decided_by_18m": 0.9064,
+      "decided_by_24m": 0.9478
+    },
+    {
+      "council": "Wicklow County Council",
+      "rows": 327,
+      "median_months": 5.72,
+      "decided_by_6m": 0.532,
+      "decided_by_12m": 0.7289,
+      "decided_by_18m": 0.7754,
+      "decided_by_24m": 0.8418
+    }
+  ],
+  "km_by_size": [
+    {
+      "size_band": "10-49",
+      "rows": 5132,
+      "median_months": 6.01,
+      "decided_by_6m": 0.4977,
+      "decided_by_12m": 0.8086,
+      "decided_by_18m": 0.8897,
+      "decided_by_24m": 0.9305
+    },
+    {
+      "size_band": "50-99",
+      "rows": 1835,
+      "median_months": 6.34,
+      "decided_by_6m": 0.4792,
+      "decided_by_12m": 0.7691,
+      "decided_by_18m": 0.865,
+      "decided_by_24m": 0.9142
+    },
+    {
+      "size_band": "100-199",
+      "rows": 742,
+      "median_months": 3.91,
+      "decided_by_6m": 0.6467,
+      "decided_by_12m": 0.8653,
+      "decided_by_18m": 0.9236,
+      "decided_by_24m": 0.9416
+    },
+    {
+      "size_band": "200+",
+      "rows": 825,
+      "median_months": 3.88,
+      "decided_by_6m": 0.6637,
+      "decided_by_12m": 0.8524,
+      "decided_by_18m": 0.9185,
+      "decided_by_24m": 0.9404
+    }
+  ],
+  "km_by_regime": [
+    {
+      "regime": "after Jun 2025",
+      "rows": 1206,
+      "median_months": 8.54,
+      "decided_by_6m": 0.369,
+      "decided_by_12m": 0.6305,
+      "decided_by_18m": 0.6678,
+      "decided_by_24m": 0.6678
+    },
+    {
+      "regime": "before",
+      "rows": 7328,
+      "median_months": 5.26,
+      "decided_by_6m": 0.5445,
+      "decided_by_12m": 0.8279,
+      "decided_by_18m": 0.9044,
+      "decided_by_24m": 0.9381
+    }
+  ],
+  "gates": {
+    "concordance_at_least_0_65": false,
+    "horizon_gap_within_5_points": false
+  },
+  "limits": [
+    "Clock runs from receipt to the final decision, appeals included.",
+    "Withdrawn and pending applications are censored, not dropped.",
+    "Invalid applications are excluded."
+  ],
+  "version": "20261230-144616"
+}
