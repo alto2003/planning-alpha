@@ -1,0 +1,324 @@
+{
+  "model": "approval",
+  "data": "real",
+  "chosen": "text",
+  "features": [
+    "council",
+    "zone_group",
+    "log_units",
+    "is_apartment",
+    "is_house",
+    "btr",
+    "student",
+    "demolition",
+    "protected",
+    "mixed_use",
+    "tall",
+    "flood_text",
+    "post_reform",
+    "council_refusal_rate_3y",
+    "local_refusal_rate_3y",
+    "log_local_decided_3y",
+    "site_prior_apps",
+    "site_prior_refusal",
+    "source_shd",
+    "lrd",
+    "amend",
+    "retention",
+    "ext_duration",
+    "change_use",
+    "phase",
+    "care",
+    "storeys_max",
+    "log_desc_len",
+    "log_density",
+    "flood_a",
+    "flood_b",
+    "description"
+  ],
+  "candidates": [
+    "text",
+    "logistic",
+    "boosting"
+  ],
+  "train": {
+    "rows": 6219,
+    "to": "2023-12-31"
+  },
+  "valid": {
+    "rows": 545,
+    "to": "2024-12-31",
+    "scores": {
+      "text": {
+        "rows": 545,
+        "approval_rate": 0.8165,
+        "auc": 0.6923,
+        "brier": 0.1435,
+        "log_loss": 0.4506,
+        "max_decile_gap": 0.1888,
+        "average_gap": 0.0525,
+        "decile_noise_95": 0.1028
+      },
+      "logistic": {
+        "rows": 545,
+        "approval_rate": 0.8165,
+        "auc": 0.6735,
+        "brier": 0.1478,
+        "log_loss": 0.4613,
+        "max_decile_gap": 0.2639,
+        "average_gap": 0.0626,
+        "decile_noise_95": 0.1028
+      },
+      "boosting": {
+        "rows": 545,
+        "approval_rate": 0.8165,
+        "auc": 0.672,
+        "brier": 0.1458,
+        "log_loss": 0.4575,
+        "max_decile_gap": 0.1655,
+        "average_gap": 0.0483,
+        "decile_noise_95": 0.1028
+      }
+    }
+  },
+  "test": {
+    "rows": 810,
+    "approval_rate": 0.8358,
+    "auc": 0.6952,
+    "brier": 0.1281,
+    "log_loss": 0.4127,
+    "max_decile_gap": 0.0719,
+    "average_gap": 0.0196,
+    "decile_noise_95": 0.0807,
+    "calibration": [
+      {
+        "bin": 1,
+        "rows": 81,
+        "predicted": 0.6508,
+        "actual": 0.6296
+      },
+      {
+        "bin": 2,
+        "rows": 81,
+        "predicted": 0.7488,
+        "actual": 0.7531
+      },
+      {
+        "bin": 3,
+        "rows": 81,
+        "predicted": 0.7898,
+        "actual": 0.7654
+      },
+      {
+        "bin": 4,
+        "rows": 81,
+        "predicted": 0.822,
+        "actual": 0.8148
+      },
+      {
+        "bin": 5,
+        "rows": 81,
+        "predicted": 0.8516,
+        "actual": 0.8642
+      },
+      {
+        "bin": 6,
+        "rows": 81,
+        "predicted": 0.8744,
+        "actual": 0.8025
+      },
+      {
+        "bin": 7,
+        "rows": 81,
+        "predicted": 0.8942,
+        "actual": 0.9136
+      },
+      {
+        "bin": 8,
+        "rows": 81,
+        "predicted": 0.9114,
+        "actual": 0.9012
+      },
+      {
+        "bin": 9,
+        "rows": 81,
+        "predicted": 0.9327,
+        "actual": 0.9383
+      },
+      {
+        "bin": 10,
+        "rows": 81,
+        "predicted": 0.9556,
+        "actual": 0.9753
+      }
+    ],
+    "by_council": {
+      "Cork County Council": {
+        "rows": 52,
+        "approval_rate": 0.8846,
+        "auc": 0.7029,
+        "brier": 0.0942,
+        "log_loss": 0.3236,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Donegal County Council": {
+        "rows": 32,
+        "approval_rate": 0.875,
+        "auc": 0.8571,
+        "brier": 0.099,
+        "log_loss": 0.3351,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Dublin City Council": {
+        "rows": 34,
+        "approval_rate": 0.7353,
+        "auc": 0.7511,
+        "brier": 0.1679,
+        "log_loss": 0.5112,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Fingal County Council": {
+        "rows": 53,
+        "approval_rate": 0.7358,
+        "auc": 0.7601,
+        "brier": 0.1738,
+        "log_loss": 0.5126,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Kildare County Council": {
+        "rows": 52,
+        "approval_rate": 0.7692,
+        "auc": 0.8292,
+        "brier": 0.1483,
+        "log_loss": 0.4606,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Limerick City and County Council": {
+        "rows": 44,
+        "approval_rate": 0.8636,
+        "auc": 0.7675,
+        "brier": 0.1156,
+        "log_loss": 0.3772,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Louth County Council": {
+        "rows": 47,
+        "approval_rate": 0.766,
+        "auc": 0.7854,
+        "brier": 0.1829,
+        "log_loss": 0.5515,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Meath County Council": {
+        "rows": 46,
+        "approval_rate": 0.8913,
+        "auc": 0.7561,
+        "brier": 0.0899,
+        "log_loss": 0.3105,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "South Dublin County Council": {
+        "rows": 40,
+        "approval_rate": 0.85,
+        "auc": 0.7059,
+        "brier": 0.1262,
+        "log_loss": 0.4014,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Tipperary County Council": {
+        "rows": 35,
+        "approval_rate": 0.9143,
+        "auc": 0.5625,
+        "brier": 0.0801,
+        "log_loss": 0.2937,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Waterford City and County Council": {
+        "rows": 30,
+        "approval_rate": 0.9333,
+        "auc": 0.2857,
+        "brier": 0.0673,
+        "log_loss": 0.2713,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Wexford County Council": {
+        "rows": 55,
+        "approval_rate": 0.6909,
+        "auc": 0.5681,
+        "brier": 0.2165,
+        "log_loss": 0.6232,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      },
+      "Wicklow County Council": {
+        "rows": 53,
+        "approval_rate": 0.8302,
+        "auc": 0.5631,
+        "brier": 0.141,
+        "log_loss": 0.4607,
+        "max_decile_gap": null,
+        "average_gap": null,
+        "decile_noise_95": null
+      }
+    },
+    "post_reform": {
+      "rows": 572,
+      "approval_rate": 0.8549,
+      "auc": 0.6748,
+      "brier": 0.1188,
+      "log_loss": 0.3912,
+      "max_decile_gap": 0.0772,
+      "average_gap": 0.0239,
+      "decile_noise_95": 0.0913
+    }
+  },
+  "baseline_test_auc": 0.6786,
+  "calibration": {
+    "method": "slope from out-of-time predictions; level matched to the latest fifth of decided schemes, plus half the latest yearly drift in approval log-odds",
+    "recent_rows": 1514,
+    "recent_from": "2023-09-26",
+    "recent_rate": 0.8217,
+    "a": 0.6322084133765018,
+    "b": 0.5619637592692333,
+    "drift_test": 0.2461,
+    "drift_final": 0.0113
+  },
+  "final_fit": {
+    "rows": 7574,
+    "to": "2026-11-06"
+  },
+  "gates": {
+    "auc_at_least_0_70": false,
+    "beats_or_is_logistic_baseline": true,
+    "decile_gap_within_5_points": false
+  },
+  "limits": [
+    "Trained on applications with a final decision; withdrawn and invalid excluded.",
+    "Features use only information known at filing.",
+    "Approval includes split decisions."
+  ],
+  "version": "20261230-144616"
+}

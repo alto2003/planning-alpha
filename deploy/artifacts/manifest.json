@@ -1,0 +1,112 @@
+{
+  "built_utc": "2026-12-30T14:46:16+00:00",
+  "data": "real",
+  "snapshot": "2026-12-30T00:00:00+00:00",
+  "sources": {
+    "planning": "data/raw/planning/2026-12-30/planning.parquet",
+    "shd": "data/raw/shd/2026-12-30/shd.parquet"
+  },
+  "version": "20261230-144616",
+  "rows": {
+    "features": 10497,
+    "scored": 10497
+  },
+  "map_layers": {
+    "layers": {
+      "zoning_current": {
+        "rows": 86530,
+        "licence": "CC BY 4.0"
+      },
+      "zoning_expired": {
+        "rows": 37778,
+        "licence": "CC BY 4.0"
+      },
+      "rzlt_2026": {
+        "rows": 296291,
+        "licence": "CC BY 4.0"
+      },
+      "flood_river_cfram": {
+        "rows": 170477,
+        "licence": "CC BY-NC-ND 4.0"
+      },
+      "flood_coast_cfram": {
+        "rows": 63782,
+        "licence": "CC BY-NC-ND 4.0"
+      },
+      "flood_river_nifm": {
+        "rows": 12700,
+        "licence": "CC BY-NC-ND 4.0"
+      }
+    },
+    "zoning_known_share": 0.2891,
+    "flood_a_share": 0.0231,
+    "flood_b_share": 0.0413,
+    "on_rzlt_share": 0.4665
+  },
+  "approval": {
+    "chosen": "text",
+    "test": {
+      "rows": 810,
+      "auc": 0.6952,
+      "brier": 0.1281,
+      "max_decile_gap": 0.0719,
+      "average_gap": 0.0196
+    },
+    "gates": {
+      "auc_at_least_0_70": false,
+      "beats_or_is_logistic_baseline": true,
+      "decile_gap_within_5_points": false
+    }
+  },
+  "approval_live": {
+    "chosen": "text_live",
+    "test": {
+      "rows": 810,
+      "auc": 0.739,
+      "brier": 0.1199,
+      "max_decile_gap": 0.0914,
+      "average_gap": 0.0335
+    },
+    "gates": {
+      "auc_at_least_0_70": true,
+      "beats_or_is_logistic_baseline": true,
+      "decile_gap_within_5_points": false
+    },
+    "scored_live": 352
+  },
+  "timing": {
+    "test": {
+      "rows": 1531,
+      "concordance": 0.5569,
+      "horizons": {
+        "6m": {
+          "predicted": 0.4946,
+          "observed": 0.3718,
+          "gap": 0.1228
+        },
+        "12m": {
+          "predicted": 0.7865,
+          "observed": 0.6345,
+          "gap": 0.1519
+        },
+        "18m": {
+          "predicted": 0.8767,
+          "observed": 0.6966,
+          "gap": 0.1801
+        }
+      }
+    },
+    "gates": {
+      "concordance_at_least_0_65": false,
+      "horizon_gap_within_5_points": false
+    }
+  },
+  "backtest": {
+    "rows": 1122,
+    "predicted_approval": 0.8118,
+    "actual_approval": 0.8262,
+    "gap": 0.0144,
+    "auc": 0.6926
+  },
+  "seconds": 78.9
+}

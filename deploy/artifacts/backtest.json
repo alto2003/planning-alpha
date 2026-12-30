@@ -1,0 +1,61 @@
+{
+  "model": "text",
+  "quarters": [
+    {
+      "quarter": "2024Q1",
+      "rows": 97,
+      "predicted_approval": 0.8207,
+      "actual_approval": 0.7732
+    },
+    {
+      "quarter": "2024Q2",
+      "rows": 138,
+      "predicted_approval": 0.7976,
+      "actual_approval": 0.8043
+    },
+    {
+      "quarter": "2024Q3",
+      "rows": 140,
+      "predicted_approval": 0.8094,
+      "actual_approval": 0.8214
+    },
+    {
+      "quarter": "2024Q4",
+      "rows": 170,
+      "predicted_approval": 0.7721,
+      "actual_approval": 0.8471
+    },
+    {
+      "quarter": "2025Q1",
+      "rows": 119,
+      "predicted_approval": 0.802,
+      "actual_approval": 0.7479
+    },
+    {
+      "quarter": "2025Q2",
+      "rows": 141,
+      "predicted_approval": 0.8257,
+      "actual_approval": 0.844
+    },
+    {
+      "quarter": "2025Q3",
+      "rows": 164,
+      "predicted_approval": 0.8254,
+      "actual_approval": 0.872
+    },
+    {
+      "quarter": "2025Q4",
+      "rows": 153,
+      "predicted_approval": 0.8452,
+      "actual_approval": 0.8562
+    }
+  ],
+  "overall": {
+    "rows": 1122,
+    "predicted_approval": 0.8118,
+    "actual_approval": 0.8262,
+    "gap": 0.0144,
+    "auc": 0.6926
+  },
+  "gate_within_5_points": true
+}
